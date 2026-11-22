@@ -33,7 +33,7 @@ The user's rulings from the design conversation. They bind the plan.
 | D11 | This replaces the VS Code tree viewer, and its design doc is deleted ("kill it. The web app is better"). |
 | D12 | Carried from the tree-viewer effort: watch only; the viewer never writes under `.agentics/`. |
 | D13 | Carried: the board redraws within about a second of a write. |
-| D14 | Carried: an effort picker that defaults to the most recently active effort, finished efforts included. |
+| D14 | Amended: an effort picker that lists only open efforts (a landed effort is closed) and defaults to the most recently active of them; with none open, nothing opens. |
 | D15 | Carried: runs alongside develop's todo list and changes nothing about it. |
 
 ### Defaults
@@ -278,9 +278,10 @@ During development `agentics_path` points at the `design-loop` checkout
   `System.Windows.Forms.FolderBrowserDialog` and returns `{path}` or `{cancelled: true}`. The
   dialog is a desktop window and can open behind the app; the page says so while it waits.
 - **Opening** a folder runs `status.mjs list --json` in it. The `store` field is what gets
-  watched. The effort picker lists `list`'s efforts, showing `about` (or the effort name when
-  `about` is empty) with the name beneath. It defaults to the effort whose files under
-  `<store>/<effort>/` were modified most recently (D14).
+  watched. The effort picker lists `list`'s efforts whose `root_status` is not `landed`, showing
+  `about` (or the effort name when `about` is empty) with the name beneath. It opens the effort
+  the URL names when that one is listed, else the listed effort whose files under
+  `<store>/<effort>/` were modified most recently; with none listed it opens nothing (D14).
 
 ### 6.5 Watching and refresh
 
@@ -672,7 +673,7 @@ A partial result never looks whole.
 | server unreachable | A slim bar: "Lost the viewer server. Reconnecting." The board is marked stale until EventSource reconnects. |
 | `project_gone` | "This project folder is gone: `<path>`", with Open project. |
 | no project yet | "Open a project to watch its efforts.", with Open project. |
-| project without efforts | "No efforts in `<project name>` yet. Start one with /agentics:design." |
+| project without open efforts | "No active efforts in `<project name>`. Start one with /agentics:design." |
 | an effort with no nodes (still in design, nothing compiled) | In place of the board, with no outline: "This effort has no tasks yet. They appear once its design is approved." |
 | an effort with only its root | The root block, worded from its folder's approval state. |
 | Browse fails | In the dialog: "Couldn't open the folder dialog: `<reason>`." |

@@ -9,7 +9,7 @@ import type { ViewerState } from '../server/state.ts'
 import { createApp } from '../server/app.ts'
 import type { AppDeps } from '../server/app.ts'
 import type { AgenticsLocation } from '../server/agentics.ts'
-import type { Problem, Snapshot, SnapshotNode } from '../shared/snapshot.ts'
+import type { EffortsList, Problem, Snapshot, SnapshotNode } from '../shared/snapshot.ts'
 import type { FolderPick } from '../server/windows.ts'
 import { node, snap } from './snapshot-fixture.ts'
 
@@ -48,10 +48,11 @@ console.log(JSON.stringify({ payload: entry.payload, payload_digest: entry.diges
   writeFileSync(join(dir, 'lib', 'status.mjs'), script)
 }
 
-function listEntry(store: string, efforts: string[], digest = 'l1'): ControlEntry {
+function listEntry(store: string, efforts: string[], digest = 'l1', landed: string[] = []): ControlEntry {
+  const rootStatus = (effort: string): string => (landed.includes(effort) ? 'landed' : 'active')
   return {
     digest,
-    payload: { repo: 'r', store, store_present: true, efforts: efforts.map((effort) => ({ effort, about: '', root_status: 'active', seq_max: 0, malformed: 0 })), notes: '' },
+    payload: { repo: 'r', store, store_present: true, efforts: efforts.map((effort) => ({ effort, about: '', root_status: rootStatus(effort), seq_max: 0, malformed: 0 })), notes: '' },
   }
 }
 
@@ -356,6 +357,37 @@ describe('stream connection basics', () => {
     const client = connect(h, p)
     const efforts = await waitForNth(client, 'efforts', 0)
     expect((efforts.data as { selected: string }).selected).toBe('new')
+  })
+
+  test('landed efforts are neither listed nor selected', async () => {
+    const h = await buildApp()
+    const s = store()
+    const p = project()
+    mkdirSync(join(s, 'old', '.state'), { recursive: true })
+    mkdirSync(join(s, 'new', '.state'), { recursive: true })
+    writeFileSync(join(s, 'old', '.state', 'events.jsonl'), '')
+    writeFileSync(join(s, 'new', '.state', 'events.jsonl'), '')
+    const past = new Date(Date.now() - 60_000)
+    utimesSync(join(s, 'old', '.state', 'events.jsonl'), past, past)
+    setList(h, p, listEntry(s, ['old', 'new'], 'l1', ['new']))
+    setSnapshot(h, p, 'old', snapshotEntry(s, 'old'))
+    const client = connect(h, p)
+    const efforts = await waitForNth(client, 'efforts', 0)
+    const data = efforts.data as { list: EffortsList; selected: string | null }
+    expect(data.list.efforts.map((e) => e.effort)).toEqual(['old'])
+    expect(data.selected).toBe('old')
+  })
+
+  test('a named landed effort is not opened', async () => {
+    const h = await buildApp()
+    const s = store()
+    const p = project()
+    setList(h, p, listEntry(s, ['done'], 'l1', ['done']))
+    const client = connect(h, p, 'done')
+    const efforts = await waitForNth(client, 'efforts', 0)
+    const data = efforts.data as { list: EffortsList; selected: string | null }
+    expect(data.list.efforts).toEqual([])
+    expect(data.selected).toBeNull()
   })
 
   test('a project with no efforts leaks no watcher when its stream closes', async () => {

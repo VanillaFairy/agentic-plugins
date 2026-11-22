@@ -623,7 +623,7 @@ export function malformedText(n: number): string {
 }
 
 export function noEffortsText(projectName: string): string {
-  return `No efforts in ${projectName} yet. Start one with /agentics:design.`
+  return `No active efforts in ${projectName}. Start one with /agentics:design.`
 }
 
 export function browseErrorText(error: string): string {

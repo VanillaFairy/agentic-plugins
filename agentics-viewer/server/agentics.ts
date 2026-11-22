@@ -96,9 +96,15 @@ export function runSnapshot(loc: AgenticsLocation, project: string, effort: stri
   })
 }
 
+// Agentics closes an effort when its root lands; the viewer lists only the efforts still open.
+function dropLanded(list: EffortsList): EffortsList {
+  return { ...list, efforts: list.efforts.filter((e) => e.root_status !== 'landed') }
+}
+
 export function runList(loc: AgenticsLocation, project: string, opts: { timeoutMs?: number } = {}): Promise<RunResult<EffortsList>> {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  return execStatus(loc, ['list', '--repo', project], timeoutMs).then((r) =>
-    interpret<EffortsList>(loc, r.stdout, r.timedOut, false),
-  )
+  return execStatus(loc, ['list', '--repo', project], timeoutMs).then((r) => {
+    const result = interpret<EffortsList>(loc, r.stdout, r.timedOut, false)
+    return result.ok ? { ...result, payload: dropLanded(result.payload) } : result
+  })
 }

@@ -206,7 +206,7 @@ export function createApp(deps: AppDeps): { server: http.Server; close(): Promis
       const list = listResult.payload
       const key = projectKey(dirname(list.store))
       const names = list.efforts.map((e) => e.effort)
-      const effort = effortParam ?? latestEffort(list.store, names)
+      const effort = effortParam !== null && names.includes(effortParam) ? effortParam : latestEffort(list.store, names)
       sendEvent(res, 'efforts', { list, selected: effort })
 
       let keyState = keys.get(key)

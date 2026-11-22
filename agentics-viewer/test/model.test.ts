@@ -615,7 +615,7 @@ describe('text helpers', () => {
   })
 
   test('no efforts text', () => {
-    expect(noEffortsText('eva-plays-2')).toBe('No efforts in eva-plays-2 yet. Start one with /agentics:design.')
+    expect(noEffortsText('eva-plays-2')).toBe('No active efforts in eva-plays-2. Start one with /agentics:design.')
   })
 
   test('browse error text', () => {
