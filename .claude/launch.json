@@ -27,6 +27,30 @@
       "port": 5173
     },
     {
+      "name": "hivemind-viewer",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "hivemind/viewer", "start"],
+      "port": 5186
+    },
+    {
+      "name": "hivemind-viewer-check",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set HIVEMIND_HOME=C:\\Users\\dragm\\AppData\\Local\\Temp\\claude\\C--work-claude-vanillafairy\\ac8e1726-5205-42bc-b555-5343523bd6c2\\scratchpad\\hh&& npm --prefix hivemind/viewer start -- --port 5187"],
+      "port": 5187
+    },
+    {
+      "name": "hivemind-viewer-fixture",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set HIVEMIND_HOME=C:\\Users\\dragm\\AppData\\Local\\Temp\\claude\\C--Users-dragm--claude-spares-spare-TOzRK7\\a5e97409-3932-4e58-aafe-2dc968a21d41\\scratchpad\\fixture&& npm --prefix hivemind/viewer start -- --port 5188"],
+      "port": 5188
+    },
+    {
+      "name": "hivemind-sim-playback",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set HIVEMIND_HOME=C:\\Users\\dragm\\AppData\\Local\\Temp\\claude\\C--work-claude-vanillafairy\\9911f0cc-95f1-468f-8e18-b14263a71973\\scratchpad\\hh&& npm --prefix C:\\work\\claude\\hivemind-sim-playback\\viewer start -- --port 5189"],
+      "port": 5189
+    },
+    {
       "name": "agent-tree-viewer",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
