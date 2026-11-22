@@ -279,7 +279,7 @@ During development `agentics_path` points at the `design-loop` checkout
   dialog is a desktop window and can open behind the app; the page says so while it waits.
 - **Opening** a folder runs `status.mjs list --json` in it. The `store` field is what gets
   watched. The effort picker lists `list`'s efforts whose `root_status` is not `landed`, showing
-  `about` (or the effort name when `about` is empty) with the name beneath. It opens the effort
+  `title` (or the effort name when `title` is empty), with `about` as the option's tooltip. It opens the effort
   the URL names when that one is listed, else the listed effort whose files under
   `<store>/<effort>/` were modified most recently; with none listed it opens nothing (D14).
 

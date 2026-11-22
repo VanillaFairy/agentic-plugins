@@ -30,8 +30,8 @@ export function Header(props: HeaderProps): JSX.Element {
         onChange={(e) => props.onEffortChange((e.target as HTMLSelectElement).value)}
       >
         {props.efforts.map((e) => (
-          <option key={e.effort} value={e.effort}>
-            {e.about || e.effort}
+          <option key={e.effort} value={e.effort} title={e.about}>
+            {e.title || e.effort}
           </option>
         ))}
       </select>

@@ -52,7 +52,7 @@ function listEntry(store: string, efforts: string[], digest = 'l1', landed: stri
   const rootStatus = (effort: string): string => (landed.includes(effort) ? 'landed' : 'active')
   return {
     digest,
-    payload: { repo: 'r', store, store_present: true, efforts: efforts.map((effort) => ({ effort, about: '', root_status: rootStatus(effort), seq_max: 0, malformed: 0 })), notes: '' },
+    payload: { repo: 'r', store, store_present: true, efforts: efforts.map((effort) => ({ effort, title: '', about: '', root_status: rootStatus(effort), seq_max: 0, malformed: 0 })), notes: '' },
   }
 }
 

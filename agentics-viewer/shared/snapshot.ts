@@ -92,6 +92,7 @@ export interface Snapshot {
 
 export interface EffortListing {
   effort: string
+  title: string                   // '' from an agentics that predates effort titles
   about: string
   root_status: string
   seq_max: number

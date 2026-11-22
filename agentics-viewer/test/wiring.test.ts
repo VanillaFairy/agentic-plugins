@@ -104,7 +104,7 @@ const cmd = process.argv[2]
 try { appendFileSync(${JSON.stringify(runLogFile)}, cmd + '\\n') } catch {}
 if (cmd === 'list') {
   console.log(JSON.stringify({
-    payload: { repo: 'r', store: ${JSON.stringify(store)}, store_present: true, efforts: [{ effort: 'eff', about: '', root_status: 'planned', seq_max: 0, malformed: 0 }], notes: '' },
+    payload: { repo: 'r', store: ${JSON.stringify(store)}, store_present: true, efforts: [{ effort: 'eff', title: '', about: '', root_status: 'planned', seq_max: 0, malformed: 0 }], notes: '' },
     payload_digest: 'list-1',
   }))
 } else {
