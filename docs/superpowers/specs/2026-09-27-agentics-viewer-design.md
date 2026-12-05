@@ -122,6 +122,8 @@ a submodule). `snapshot` carries the same field.
     title: string,
     approval: 'none' | 'approved' | 'prepared' | 'edited',
     blocking: number,                   // open questions graded blocking
+    recomposed: number,                 // the run's rewrites of its tasks open for veto
+    unreviewed: string,                 // sections of a prepared spec no review read, '' when none
     spec: { path: string }
   }>,
   nodes: Array<{
@@ -134,13 +136,15 @@ a submodule). `snapshot` carries the same field.
     expects: string[], deps: string[],  // expects: locus before agentics 6.0.0; deps = the compiled "after" edges
     acceptance: Array<{ text: string, check: string }>,
     status: string,                     // deriveStatus, passed through unchanged
-    event: null | { kind: string, seq: number, reason?: string, detail?: string, return?: string, question?: string, said?: string },
+    event: null | { kind: string, seq: number, reason?: string, detail?: string, return?: string, question?: string, said?: string,
+                    holder?: 'user' | 'session' | 'nobody', asked?: number,
+                    by?: string, commits?: string[], into?: string },   // by, commits, into: kind merged or outside, work you adopted
     stage: string | null,               // todoFor's activeForm for in-progress items, else null
     branch: string,
     worktree: string | null,            // only when the directory exists
     commits: null | { count: number, last_subject: string, last_at: string },
     live: null | { dispatch: string, turns: number, tool: { name: string, target: string }, at: string },
-    files: { spec: { path: string, line: number | null }, returns: string[] },
+    files: { spec: { path: string, line: number | null, recomposed?: number }, returns: string[] },   // recomposed: the run's rewrite holding the task
     card: {
       next: { action: string, why: string } | null,
       behind: number | null,
@@ -150,7 +154,17 @@ a submodule). `snapshot` carries the same field.
       checkout_changed: { dispatch: string, paths: string[] } | null
     }
   }>,
-  cost: Spend & { by_model: Record<string, Spend>, per_leaf: Record<string, Spend>, per_folder: Record<string, Spend> }
+  cost: Spend & {
+    by_model: Record<string, Spend>, per_leaf: Record<string, Spend>, per_folder: Record<string, Spend>,
+    programs: Spend & { by_program: Record<string, Spend> },   // runs a session started for the effort: rules, surveys, probes
+    session: null | { sessions: number, turns: number, tokens: number, usd: number | null, unpriced: string[] }   // the driving sessions
+  },
+  // The list of what is in front of you, as `status.mjs items --json` prints it (agentics 7.17.0 on).
+  mode: { mode: 'overseen' | 'autonomous', recorded: boolean },
+  ceiling: null | { scope: 'effort' | 'folder', unit: 'usd' | 'tokens', amount: number | null, folder: string, ... },
+  items: Array<{ id: number, of: 'hold' | 'question' | 'permission' | 'failure' | 'veto' | 'look', node: string,
+                 reason: string, text: string, choices: string[], tried: number, ... }>,
+  growing: Array<...>, reopened: string[]       // carried, not drawn
 }
 
 Spend = {
@@ -486,15 +500,25 @@ end with an ellipsis.
 ### 7.5 Components
 
 **Header.** Project picker (opens Open project), effort picker (a list of the project's efforts,
-most recently active first), spend ("$4.12 · 1.8M tokens · 23 dispatches": the dollars carry a "+" when a call
-was not measured, the dispatches "(2 unmeasured)" when `unmeasured > 0`; hovering or focusing the
-tokens opens a table with one row per model, dearest first: dispatches, tokens and cost; "23
-dispatches, nothing measured" when nothing was), and the Open project button (the only filled button).
+most recently active first), the mode and the ceiling ("overseen · no ceiling", "autonomous ·
+ceiling $5.00", "… ceiling 2.0M tokens on `<folder>`"; absent before agentics 7.17.0), spend for the
+whole effort ("$4.12 · 1.8M tokens · 23 dispatches": the executions' calls, the runs a session started
+for the effort and the driving session; the dollars carry a "+" when a call was not measured or the
+session ran a model with no price, the dispatches "(2 unmeasured)" when `unmeasured > 0`; hovering or
+focusing the tokens opens a table, "Spent by": one row per model, dearest first, then one per program
+("rule runs"), then "driving session" with its turns; "23 dispatches, nothing measured" when nothing
+was), and the Open project button (the only filled button). Mode and spend hide in narrow mode.
 
 **Annunciator.**
 
 - One tile per node stopped on its own account: those nobody holds first, then those waiting on you,
   then those with the session, each group by `event.seq` descending.
+- One tile per open item that is not a stop (a question or a failure is its node's stop, already a
+  tile): a hold ("`<name>` is held for you") or a permission ("`<name>` asks your permission") is a
+  lit `--hold` tile among those waiting on you; a veto ("For your veto on `<name>`") or a look ("For
+  you to look at on `<name>`") holds nothing and comes last, a quiet `--panel` tile outlined in
+  `--rule` that never flashes. Its second line is the item's first line. An item that names no node is
+  the root's. Items raise no toast.
 - A tile's first line is "`<name>` is waiting on you", "Nobody is handling `<name>`", "The session
   has `<name>`" or, before agentics 7.2.0, "`<name>` escalated". Its second line is the question or
   the reason, cut to one line.
@@ -510,7 +534,7 @@ dispatches, nothing measured" when nothing was), and the Open project button (th
 - Clicking a tile selects its node.
 - To the right, on wide screens: counts ("2 working", "1 merged", "1 queued", "3 need design").
 - With no tiles, only the counts line shows.
-- The tab title names the effort and carries the count of lit tiles, after the viewer's
+- The tab title names the effort and carries the count of lit tiles (stop and hold tiles; quiet ones never count), after the viewer's
   version: "(2) Agentics Viewer 1.6.0: <effort>"; with no effort chosen it is "Agentics Viewer
   1.6.0".
 
@@ -601,7 +625,11 @@ dispatches, nothing measured" when nothing was), and the Open project button (th
   "Next" (the action a relaunch would take and why), "Behind" (the commits of its folder's branch
   its own lacks, when there are any), "Last report" (the lead of its latest return that carries
   text), "Checkout changed" (the call that wrote into the checkout outside its paths, and the
-  paths) and one "Note" per note an earlier session left, newest first.
+  paths) and one "Note" per note an earlier session left, newest first. Before them, one fact per
+  open item of the node's ("Question #108", "For veto #76"…): its text (a reason code in words when
+  agentics stored no text), the run's retries of a failure, and its choices. "Rewritten" when the
+  run's rewrite holds the task, open for veto; "Adopted" or "Outside commits" for work you adopted:
+  the commits, who adopted them and, merged, the branch they went into. The same facts end the prompt.
 - "Prompt for Claude Code" with a copy button that behaves like the file ones, on every
   unfinished node: any status but merged, integrated or landed, plus an integrated root. A
   `review` entry gets none: its folder's prompt covers it. The
@@ -641,8 +669,8 @@ dispatches, nothing measured" when nothing was), and the Open project button (th
   `cost.per_folder` (its own calls and every call below it), under "Spend, with everything below".
   Shown in the header's form, without the per-model table: agentics splits by model for the whole
   effort only.
-- Folder nodes also show their spec's approval state in words, and the count of blocking
-  questions.
+- Folder nodes also show their spec's approval state in words, the count of blocking
+  questions, and "not reviewed: `<sections>`" when a prepared spec has sections no review read.
 
 **Open project.**
 

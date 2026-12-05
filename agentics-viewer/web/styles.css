@@ -141,7 +141,8 @@ select {
 .top .spacer {
   flex: 1;
 }
-.cost {
+.cost,
+.top .mode {
   color: var(--ink-2);
 }
 .spend {
@@ -494,7 +495,8 @@ dialog.openproject::backdrop {
   .pick.effort {
     max-width: 22ch;
   }
-  .cost {
+  .cost,
+  .top .mode {
     display: none;
   }
   .calm {

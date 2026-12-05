@@ -1,4 +1,4 @@
-import type { LiveActivity, Snapshot, SnapshotNode, SnapshotFolder, Spend, Problem } from '../shared/snapshot.ts'
+import type { Item, LiveActivity, Snapshot, SnapshotNode, SnapshotFolder, Spend, Problem } from '../shared/snapshot.ts'
 import { FORMAT } from '../shared/snapshot.ts'
 
 export type Lamp = 'work' | 'hold' | 'stop' | 'done' | 'idle' | 'open' | 'unknown' | 'orphan'
@@ -23,7 +23,7 @@ export interface NodeView {
 
 export interface Tile {
   node: string
-  kind: 'hold' | 'stop' | 'session'
+  kind: 'hold' | 'stop' | 'session' | 'veto'
   seq: number
   title: string
   why: string
@@ -345,7 +345,11 @@ export function buildModel(s: Snapshot): BoardModel {
     else if (need === 'hold') tiles.push({ node: n.id, kind: 'hold', seq, title: `${name} is waiting on you`, why })
     else tiles.push({ node: n.id, kind: 'stop', seq, title: `${name} escalated`, why })
   }
-  const TILE_ORDER = { stop: 0, hold: 1, session: 2 }
+  for (const item of s.items ?? []) {
+    const tile = itemTile(item, s)
+    if (tile !== null) tiles.push(tile)
+  }
+  const TILE_ORDER = { stop: 0, hold: 1, session: 2, veto: 3 }
   tiles.sort((a, b) => TILE_ORDER[a.kind] - TILE_ORDER[b.kind] || b.seq - a.seq)
 
   const counts: Counts = { working: 0, merged: 0, queued: 0, needDesign: 0 }
@@ -361,6 +365,37 @@ export function buildModel(s: Snapshot): BoardModel {
   }
 
   return { root: '.', nodes, order, tiles, counts }
+}
+
+// A question or a failure is a stop, already a tile of its node's; every other item is a tile of its
+// own. A hold and a permission keep work waiting on your word; a veto and a look hold nothing.
+function itemTile(item: Item, s: Snapshot): Tile | null {
+  if (item.of === 'question' || item.of === 'failure') return null
+  const node = s.nodes.find((n) => n.id === (item.node || '.'))
+  const name = node ? shownName(node, s.effort) : item.node || s.effort
+  const why = firstLine(itemText(item))
+  const tile = (kind: Tile['kind'], title: string): Tile => ({ node: node?.id ?? '.', kind, seq: item.id, title, why })
+  switch (item.of) {
+    case 'hold':
+      return tile('hold', `${name} is held for you`)
+    case 'permission':
+      return tile('hold', `${name} asks your permission`)
+    case 'veto':
+      return tile('veto', `For your veto on ${name}`)
+    case 'look':
+      return tile('veto', `For you to look at on ${name}`)
+    default:
+      return tile('veto', `${item.of} on ${name}`)
+  }
+}
+
+// A stop agentics stored no words for carries its reason code as its text.
+function itemText(item: Item): string {
+  return item.text === item.reason ? returnInWords(item.reason) : item.text
+}
+
+function firstLine(text: string): string {
+  return text.split(/\r?\n/, 1)[0]
 }
 
 // agentics names each node with a label; one too old to send it gets the last id segment.
@@ -405,12 +440,24 @@ export interface CardFact {
   text: string
 }
 
-// The node's card in plain words, one fact each: what a relaunch would do next, how far its
-// branch trails its folder's, what its last agent led with, where a call wrote into the checkout
-// outside its paths, and what earlier sessions noted.
-export function cardFacts(n: SnapshotNode): CardFact[] {
+const ITEM_WORD: Record<string, string> = {
+  hold: 'Hold', question: 'Question', permission: 'Permission', failure: 'Failure', veto: 'For veto', look: 'To look at',
+}
+
+// The node's card in plain words, one fact each: its open items with their choices, what a relaunch
+// would do next, how far its branch trails its folder's, what its last agent led with, where a call
+// wrote into the checkout outside its paths, the work adopted on it, and what earlier sessions noted.
+export function cardFacts(n: SnapshotNode, items: Item[] = []): CardFact[] {
   const c = n.card
   const facts: CardFact[] = []
+  for (const item of items) {
+    if ((item.node || '.') !== n.id) continue
+    const tried = item.tried > 0 ? ` The run tried ${item.tried}x.` : ''
+    facts.push({ label: `${ITEM_WORD[item.of] ?? item.of} #${item.id}`, text: `${itemText(item)}.${tried} Choices: ${item.choices.join(' · ')}` })
+  }
+  if (n.files.spec.recomposed !== undefined) {
+    facts.push({ label: 'Rewritten', text: `the run rewrote this task, open for your veto (#${n.files.spec.recomposed})` })
+  }
   if (c.next !== null) facts.push({ label: 'Next', text: `${c.next.action}: ${c.next.why}` })
   if (c.behind !== null && c.behind > 0) {
     facts.push({ label: 'Behind', text: `its branch lacks ${c.behind} ${c.behind === 1 ? 'commit' : 'commits'} of its folder's branch` })
@@ -418,6 +465,15 @@ export function cardFacts(n: SnapshotNode): CardFact[] {
   if (c.report !== null && c.report.lead !== '') facts.push({ label: 'Last report', text: c.report.lead })
   if (c.checkout_changed !== null) {
     facts.push({ label: 'Checkout changed', text: `${c.checkout_changed.dispatch} wrote outside its paths: ${c.checkout_changed.paths.join(', ')}` })
+  }
+  const e = n.event
+  if (e !== null && (e.kind === 'merged' || e.kind === 'outside') && e.by !== undefined) {
+    const commits = e.commits ?? []
+    const into = e.kind === 'merged' && e.into ? ` into ${e.into}` : ''
+    facts.push({
+      label: e.kind === 'merged' ? 'Adopted' : 'Outside commits',
+      text: `${commits.length} ${commits.length === 1 ? 'commit' : 'commits'} adopted by ${e.by}${into}${commits.length > 0 ? ': ' + commits.join(', ') : ''}`,
+    })
   }
   for (const note of c.notes) facts.push({ label: 'Note', text: note.text })
   return facts
@@ -493,7 +549,7 @@ export function claudePrompt(s: Snapshot, n: SnapshotNode): string | null {
     const line = n.files.spec.line !== null ? `:${n.files.spec.line}` : ''
     lines.push(`Spec: \`${n.files.spec.path}${line}\``)
   }
-  for (const fact of cardFacts(n)) lines.push(`${fact.label}: ${fact.text}`)
+  for (const fact of cardFacts(n, s.items)) lines.push(`${fact.label}: ${fact.text}`)
   const relaunch = relaunchLine(n)
   if (relaunch !== null) lines.push(relaunch)
   return lines.join('\n')
@@ -592,6 +648,48 @@ export function spendView(s: Spend & { by_model?: Record<string, Spend> }): Spen
       cost: costText(m),
     })),
   }
+}
+
+// The whole effort's spend: the executions' calls, the runs a session started for it, and the driving
+// session. Each lands on its own row of the breakdown; a session in a model with no price makes the
+// total a floor, so it carries the "+".
+export function effortSpendView(c: Snapshot['cost']): SpendView {
+  const p = c.programs
+  const session = c.session ?? null
+  const v = spendView({
+    dispatches: c.dispatches + (p?.dispatches ?? 0),
+    tokens: c.tokens + (p?.tokens ?? 0) + (session?.tokens ?? 0),
+    usd: c.usd + (p?.usd ?? 0) + (session?.usd ?? 0),
+    unmeasured: c.unmeasured + (p?.unmeasured ?? 0),
+    by_model: c.by_model,
+  })
+  const programs = Object.entries(p?.by_program ?? {}).sort(([, a], [, b]) => b.usd - a.usd)
+  const rows = [
+    ...v.rows,
+    ...programs.map(([program, m]) => ({ model: `${program} runs`, dispatches: String(m.dispatches), tokens: compactCount(m.tokens), cost: costText(m) })),
+  ]
+  if (session !== null) {
+    rows.push({
+      model: 'driving session',
+      dispatches: turnWord(session.turns),
+      tokens: compactCount(session.tokens),
+      cost: session.usd === null ? 'not priced' : dollars(session.usd),
+    })
+  }
+  const floor = session !== null && session.usd === null && v.cost !== null && !v.cost.endsWith('+')
+  return { ...v, cost: floor ? v.cost + '+' : v.cost, rows }
+}
+
+// The mode the user chose and the ceiling on record, in words; null from agentics before 7.17.0.
+export function modeLine(s: Snapshot): string | null {
+  if (s.mode === undefined) return null
+  const c = s.ceiling ?? null
+  let ceiling = 'no ceiling'
+  if (c !== null && c.amount !== null) {
+    const amount = c.unit === 'usd' ? dollars(c.amount) : `${compactCount(c.amount)} tokens`
+    ceiling = `ceiling ${amount}${c.scope === 'folder' && c.folder ? ` on ${c.folder}` : ''}`
+  }
+  return `${s.mode.mode} · ${ceiling}`
 }
 
 /** A node's spend as agentics sums it: a leaf's own, a folder's with every call below it; null when it has none. */

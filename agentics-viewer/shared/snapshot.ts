@@ -12,6 +12,9 @@ export interface SnapshotEvent {
   said?: string                   // the dispatch whose stored return holds its text; empty when there is none
   holder?: 'user' | 'session' | 'nobody'   // who has a stop in hand; absent from agentics before 7.2.0
   asked?: number                  // the seq of the question open on the stop, when the holder is 'user'
+  by?: string                     // kind 'merged' or 'outside': who adopted work agentics did not build
+  commits?: string[]              // kind 'merged' or 'outside': the adopted commits
+  into?: string                   // kind 'merged': the branch it was merged into
 }
 
 // What a session needs to move a node on, computed by agentics on every read.
@@ -38,6 +41,8 @@ export interface SnapshotFolder {
   title: string
   approval: Approval
   blocking: number
+  recomposed?: number             // the run's rewrites of its tasks open for veto; absent from older agentics
+  unreviewed?: string             // sections of a prepared spec no review read, '' when none
   spec: { path: string }
 }
 
@@ -63,7 +68,7 @@ export interface SnapshotNode {
   worktree: string | null
   commits: { count: number; last_subject: string; last_at: string } | null
   live: LiveActivity | null
-  files: { spec: { path: string; line: number | null }; returns: string[] }
+  files: { spec: { path: string; line: number | null; recomposed?: number }; returns: string[] }   // recomposed: the seq of the run's rewrite that holds the task
   card: NodeCard
 }
 
@@ -73,6 +78,27 @@ export interface Spend {
   usd: number         // the host's own figure
   unmeasured: number  // calls with no cost figure, or that never returned once their run ended
 }
+
+// One entry of agentics' list of what is in front of you, its id the seq of the record that opened it.
+export interface Item {
+  id: number
+  of: string                      // 'hold' | 'question' | 'permission' | 'failure' | 'veto' | 'look'
+  node: string                    // '' when it names no node
+  reason: string
+  text: string
+  choices: string[]
+  tried: number                   // the run's own retries of a failure
+}
+
+export interface Ceiling {
+  scope: 'effort' | 'folder'
+  unit: 'usd' | 'tokens'
+  amount: number | null           // null: the user's "no ceiling"
+  folder: string
+}
+
+// What the driving sessions spent on the effort; usd null while a model they used has no price.
+export interface SessionSpend { sessions: number; turns: number; tokens: number; usd: number | null; unpriced: string[] }
 
 export interface Snapshot {
   format: number
@@ -87,7 +113,13 @@ export interface Snapshot {
     by_model: Record<string, Spend>     // the whole effort's calls, per model
     per_leaf: Record<string, Spend>
     per_folder: Record<string, Spend>   // a folder's own calls and every call below it
+    programs?: Spend & { by_program: Record<string, Spend> }   // runs a session started for the effort: rules, surveys, probes
+    session?: SessionSpend | null
   }
+  // The list of what is in front of you; all three absent from agentics before 7.17.0.
+  mode?: { mode: string; recorded: boolean }
+  ceiling?: Ceiling | null
+  items?: Item[]
 }
 
 export interface EffortListing {

@@ -43,6 +43,12 @@
   background: color-mix(in srgb, var(--work) 14%, var(--panel));
   color: var(--ink);
 }
+.tile.veto {
+  background: var(--panel);
+  color: var(--ink);
+  outline: 1px solid var(--rule);
+  outline-offset: -1px;
+}
 .tile.unack {
   animation: ann-flash 1.1s steps(1, end) infinite;
 }

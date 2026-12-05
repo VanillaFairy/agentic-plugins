@@ -1,10 +1,9 @@
 import type { JSX } from 'preact'
-import type { Spend as SpendFigures } from '../shared/snapshot.ts'
-import { spendView } from './model.ts'
+import type { SpendView } from './model.ts'
 
-/** Cost, tokens and dispatches on one line; given `by_model`, the tokens open a per-model breakdown on hover or focus. */
-export function Spend(props: { spend: SpendFigures & { by_model?: Record<string, SpendFigures> }; tip: 'below' | 'above' }): JSX.Element {
-  const v = spendView(props.spend)
+/** Cost, tokens and dispatches on one line; with rows, the tokens open the breakdown on hover or focus. */
+export function Spend(props: { view: SpendView; tip: 'below' | 'above' }): JSX.Element {
+  const v = props.view
   if (v.cost === null) return <span class="spend">{v.dispatches}</span>
   return (
     <span class="spend">
@@ -15,7 +14,7 @@ export function Spend(props: { spend: SpendFigures & { by_model?: Record<string,
           <table class={`spend-tip ${props.tip}`}>
             <thead>
               <tr>
-                <th>Model</th>
+                <th>Spent by</th>
                 <th>Dispatches</th>
                 <th>Tokens</th>
                 <th>Cost</th>

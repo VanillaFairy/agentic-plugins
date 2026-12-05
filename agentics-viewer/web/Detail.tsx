@@ -1,7 +1,7 @@
 import type { JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { BoardModel, NodeView } from './model.ts'
-import { kindWord, returnLabel, returnInWords, ago, vscodeLink, needsYou, stopWord, withSession, claudePrompt, claudeCodeLink, projectPath, cardFacts, nodeSpend, liveLine, writes } from './model.ts'
+import { kindWord, returnLabel, returnInWords, ago, vscodeLink, needsYou, stopWord, withSession, claudePrompt, claudeCodeLink, projectPath, cardFacts, nodeSpend, spendView, liveLine, writes } from './model.ts'
 import { inlineMarkdown } from './markdown.ts'
 import { Spend } from './Spend.tsx'
 import type { Approval, Snapshot, SnapshotNode } from '../shared/snapshot.ts'
@@ -165,7 +165,7 @@ export function Detail(props: {
   const needsDesign = node.status === 'open'
   const prompt = claudePrompt(snapshot, node)
   const promptLink = prompt !== null ? claudeCodeLink(projectPath(snapshot), prompt) : null
-  const facts = cardFacts(node)
+  const facts = cardFacts(node, snapshot.items)
   const rolledUp = (node.status === 'parked' || node.status === 'escalated') && !isStopped
   const event = node.event
 
@@ -178,6 +178,7 @@ export function Detail(props: {
   if (view.folder !== null) {
     approvalParts.push(approvalWord(view.folder.approval))
     if (view.folder.blocking > 0) approvalParts.push(`${view.folder.blocking} blocking questions`)
+    if (view.folder.unreviewed) approvalParts.push(`not reviewed: ${view.folder.unreviewed}`)
   }
 
   // agentics gives a plan entry its title as its intent; the title line above already shows it.
@@ -319,7 +320,7 @@ export function Detail(props: {
       {spend !== null && (
         <>
           <div class="sec">{view.children.length > 0 ? 'Spend, with everything below' : 'Spend'}</div>
-          <Spend spend={spend} tip="above" />
+          <Spend view={spendView(spend)} tip="above" />
         </>
       )}
     </div>

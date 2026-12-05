@@ -854,7 +854,7 @@ describe('tabTitle and tileKey', () => {
       { node: 'b', kind: 'hold', seq: 2, title: 't', why: 'w' },
     ]
     expect(tabTitle(tiles, 'eff', '1.2.3')).toBe('(2) Agentics Viewer 1.2.3: eff')
-    const quiet: Tile[] = [{ node: 'c', kind: 'session', seq: 3, title: 't', why: 'w' }]
+    const quiet: Tile[] = [{ node: 'c', kind: 'session', seq: 3, title: 't', why: 'w' }, { node: 'd', kind: 'veto', seq: 4, title: 't', why: 'w' }]
     expect(tabTitle([...tiles, ...quiet], 'eff', '1.2.3')).toBe('(2) Agentics Viewer 1.2.3: eff')
     expect(tabTitle(quiet, 'eff', '1.2.3')).toBe('Agentics Viewer 1.2.3: eff')
   })

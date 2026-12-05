@@ -2,7 +2,7 @@ import type { JSX } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { readUrlState, urlFor, openStream } from './stream.ts'
 import type { UrlState } from './stream.ts'
-import { buildModel, problemText, staleText, malformedText, noEffortsText, tabTitle, TEXT } from './model.ts'
+import { buildModel, modeLine, problemText, staleText, malformedText, noEffortsText, tabTitle, TEXT } from './model.ts'
 import type { EffortsList, Snapshot, Problem } from '../shared/snapshot.ts'
 import { applyTheme, loadTheme, saveTheme, systemTheme } from './theme.ts'
 import type { Theme } from './theme.ts'
@@ -227,6 +227,7 @@ export function App(): JSX.Element {
         effort={url.effort}
         onEffortChange={changeEffort}
         cost={snapshot?.cost ?? null}
+        mode={snapshot ? modeLine(snapshot) : null}
         onOpenProject={() => setOpenProjectOpen(true)}
         onToggleList={() => setListOpen((v) => !v)}
         theme={theme}
