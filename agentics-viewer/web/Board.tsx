@@ -3,13 +3,63 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { subtreeDone } from './model.ts'
 import type { BoardModel, NodeView } from './model.ts'
 import type { Snapshot } from '../shared/snapshot.ts'
-import { layoutTree, routeDeps, BLOCK } from './layout.ts'
+import { layoutClassic, layoutTree, routeDeps, BLOCK } from './layout.ts'
 import type { DepRoute, Placed } from './layout.ts'
 import { attachZoom } from './zoom.ts'
 import type { ZoomControl } from './zoom.ts'
 import { sysFont, textWidth, wrapLines } from './wrap-text.ts'
 import { Hourglass } from './Hourglass.tsx'
 import './board.css'
+
+// The board's two layouts, remembered per browser like the theme. Storage the browser has
+// blocked just forgets the choice.
+type Shape = 'compact' | 'tree'
+const SHAPE_KEY = 'agentics-viewer:board-shape'
+// How long blocks glide to their places after the layout changes; tracks stay hidden meanwhile.
+const MORPH_MS = 420
+
+function loadShape(): Shape {
+  try {
+    return localStorage.getItem(SHAPE_KEY) === 'tree' ? 'tree' : 'compact'
+  } catch {
+    return 'compact'
+  }
+}
+
+function saveShape(shape: Shape): void {
+  try {
+    localStorage.setItem(SHAPE_KEY, shape)
+  } catch {
+    // no storage — the choice just doesn't survive a reload
+  }
+}
+
+const SHAPES: { shape: Shape; label: string; glyph: JSX.Element }[] = [
+  {
+    shape: 'compact',
+    label: 'Compact',
+    glyph: (
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="8" height="3.5" rx="1" />
+        <rect x="6.5" y="7" width="8" height="3" rx="1" />
+        <rect x="6.5" y="12" width="8" height="3" rx="1" />
+        <path d="M3.5 5v8.5h3M3.5 8.5h3" />
+      </svg>
+    ),
+  },
+  {
+    shape: 'tree',
+    label: 'Tree',
+    glyph: (
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <rect x="4.5" y="1.5" width="7" height="3.5" rx="1" />
+        <rect x="0.5" y="11" width="6" height="3.5" rx="1" />
+        <rect x="9.5" y="11" width="6" height="3.5" rx="1" />
+        <path d="M8 5v3M3.5 11V8h9v3" />
+      </svg>
+    ),
+  },
+]
 
 // The part of the board the detail panel leaves uncovered; selecting a node opens the panel.
 const NARROW_VISIBLE_FRACTION = 0.48
@@ -134,8 +184,20 @@ export function Board(props: {
   }, [texts])
 
   const wrapRef = useRef<HTMLDivElement>(null)
-  const layout = useMemo(() => layoutTree(model, blockH), [model, blockH])
+  const [shape, setShape] = useState<Shape>(loadShape)
+  const [morphing, setMorphing] = useState(false)
+  const layout = useMemo(
+    () => (shape === 'tree' ? layoutClassic(model, blockH) : layoutTree(model, blockH)),
+    [model, blockH, shape],
+  )
   const [hovered, setHovered] = useState<string | null>(null)
+
+  function chooseShape(next: Shape): void {
+    if (next === shape) return
+    setShape(next)
+    saveShape(next)
+    setMorphing(true)
+  }
 
   const svgRef = useRef<SVGSVGElement>(null)
   const layerRef = useRef<SVGGElement>(null)
@@ -154,6 +216,14 @@ export function Board(props: {
     }
     // Attach once: the zoom transform must survive later re-renders.
   }, [])
+
+  // A new layout has a new size: fit it while its blocks glide into place, then draw its tracks.
+  useEffect(() => {
+    if (!morphing) return
+    zoomRef.current?.fit()
+    const timer = setTimeout(() => setMorphing(false), MORPH_MS)
+    return () => clearTimeout(timer)
+  }, [morphing, shape])
 
   const pannedRef = useRef<{ id: string | null; narrow: boolean } | null>(null)
 
@@ -214,16 +284,17 @@ export function Board(props: {
     if (highlight.includes(id)) cls.push('hl')
 
     const { title: titleLines, statusW, factsTop, facts: factLines } = texts.get(id)!
-    const titleTop = p.y + TITLE_TOP
+    const titleTop = TITLE_TOP
     const waitsOn = view.blockedBy.length
     const badgeW = badgeWidth(waitsOn)
-    const badgeX = p.x + BLOCK.w - BADGE_INSET - badgeW
-    const badgeY = p.y + BADGE_INSET
+    const badgeX = BLOCK.w - BADGE_INSET - badgeW
+    const badgeY = BADGE_INSET
 
     return (
       <g
         key={id}
         class={cls.join(' ')}
+        style={{ transform: `translate(${p.x}px, ${p.y}px)` }}
         tabIndex={0}
         role="button"
         aria-label={
@@ -238,26 +309,26 @@ export function Board(props: {
           if (e.key === 'Enter') onSelect(id)
         }}
       >
-        <rect class="b" x={p.x} y={p.y} width={BLOCK.w} height={blockH} rx={8} />
-        <text class="n" x={p.x + TITLE_LEFT} y={titleTop}>
+        <rect class="b" x={0} y={0} width={BLOCK.w} height={blockH} rx={8} />
+        <text class="n" x={TITLE_LEFT} y={titleTop}>
           {titleLines.map((line, i) => (
-            <tspan key={i} x={p.x + TITLE_LEFT} dy={i === 0 ? 0 : TITLE_LINE_HEIGHT}>
+            <tspan key={i} x={TITLE_LEFT} dy={i === 0 ? 0 : TITLE_LINE_HEIGHT}>
               {line}
             </tspan>
           ))}
         </text>
         {view.status !== '' && (
           <g class={`status t-${view.lamp}`}>
-            <rect x={p.x + SUBTITLE_LEFT} y={p.y + STATUS_TOP} width={statusW} height={STATUS_H} rx={4} />
-            <text x={p.x + SUBTITLE_LEFT + STATUS_PAD_X} y={p.y + STATUS_TOP + 13}>
+            <rect x={SUBTITLE_LEFT} y={STATUS_TOP} width={statusW} height={STATUS_H} rx={4} />
+            <text x={SUBTITLE_LEFT + STATUS_PAD_X} y={STATUS_TOP + 13}>
               {view.status}
             </text>
           </g>
         )}
         {factLines.length > 0 && (
-          <text class="s" x={p.x + SUBTITLE_LEFT} y={p.y + factsTop}>
+          <text class="s" x={SUBTITLE_LEFT} y={factsTop}>
             {factLines.map((line, i) => (
-              <tspan key={i} x={p.x + SUBTITLE_LEFT} dy={i === 0 ? 0 : FACT_LINE_HEIGHT}>
+              <tspan key={i} x={SUBTITLE_LEFT} dy={i === 0 ? 0 : FACT_LINE_HEIGHT}>
                 {line}
               </tspan>
             ))}
@@ -296,22 +367,46 @@ export function Board(props: {
             </marker>
           ))}
         </defs>
-        <g ref={layerRef}>
+        <g ref={layerRef} class={morphing ? 'morph' : undefined}>
           {tracks}
           {afterPaths}
           {blocks}
         </g>
       </svg>
-      <div class="zoom">
-        <button aria-label="Zoom in" onClick={() => zoomRef.current?.zoomIn()}>
-          +
-        </button>
-        <button aria-label="Zoom out" onClick={() => zoomRef.current?.zoomOut()}>
-          −
-        </button>
-        <button aria-label="Fit the tree" onClick={() => zoomRef.current?.fit()}>
-          ⤢
-        </button>
+      <div class="boardctl">
+        <div class="zoom">
+          <button aria-label="Zoom in" onClick={() => zoomRef.current?.zoomIn()}>
+            +
+          </button>
+          <button aria-label="Zoom out" onClick={() => zoomRef.current?.zoomOut()}>
+            −
+          </button>
+          <button aria-label="Fit the tree" onClick={() => zoomRef.current?.fit()}>
+            ⤢
+          </button>
+        </div>
+        <div class="shape" role="radiogroup" aria-label="Board layout">
+          {SHAPES.map((s) => (
+            <button
+              key={s.shape}
+              role="radio"
+              aria-checked={shape === s.shape}
+              tabIndex={shape === s.shape ? 0 : -1}
+              onClick={() => chooseShape(s.shape)}
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+                e.preventDefault()
+                const other = SHAPES.find((o) => o.shape !== shape)!.shape
+                chooseShape(other)
+                ;(e.currentTarget.parentElement?.querySelector(`[data-shape="${other}"]`) as HTMLElement | null)?.focus()
+              }}
+              data-shape={s.shape}
+            >
+              {s.glyph}
+              {s.label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   )

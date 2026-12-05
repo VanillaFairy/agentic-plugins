@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { node, snap } from './snapshot-fixture.ts'
 import { buildModel } from '../web/model.ts'
-import { layoutTree, routeDeps, BLOCK, STACK_MAX } from '../web/layout.ts'
+import { layoutClassic, layoutTree, routeDeps, BLOCK, STACK_MAX } from '../web/layout.ts'
 
 describe('layoutTree', () => {
   test('every node is placed', () => {
@@ -175,6 +175,85 @@ describe('layoutTree', () => {
     expect(minY).toBe(0)
     expect(width).toBe(maxRight)
     expect(height).toBe(maxBottom)
+  })
+})
+
+describe('layoutClassic', () => {
+  // A root over groups of uneven depth and width, so packing and centring both matter.
+  const uneven = snap([
+    node('.'),
+    ...['a', 'a.x', 'a.y', 'a.y.1', 'a.y.2', 'a.y.3', 'b', 'c', 'c.p', 'c.p.q', 'c.p.q.r', 'd', 'd.1', 'd.2'].map((id) => node(id)),
+  ])
+  const forest = [uneven, snap([node('.'), node('a')]), snap([node('.')])]
+
+  test('every node is placed and no two blocks overlap', () => {
+    for (const s of forest) {
+      const m = buildModel(s)
+      const blocks = [...layoutClassic(m).placed.values()]
+      expect(blocks.map((b) => b.id).sort()).toEqual([...m.order].sort())
+      for (let i = 0; i < blocks.length; i++) {
+        for (let j = i + 1; j < blocks.length; j++) {
+          const [a, b] = [blocks[i], blocks[j]]
+          const apart = a.x + BLOCK.w <= b.x || b.x + BLOCK.w <= a.x || a.y + BLOCK.h <= b.y || b.y + BLOCK.h <= a.y
+          expect(apart, `${a.id} and ${b.id}`).toBe(true)
+        }
+      }
+    }
+  })
+
+  test('each level is one row, the next one below the last', () => {
+    const m = buildModel(uneven)
+    const { placed } = layoutClassic(m)
+    const depth = (id: string): number => (id === '.' ? 0 : id.split('.').length)
+    const rows = new Map<number, Set<number>>()
+    for (const id of m.order) rows.set(depth(id), (rows.get(depth(id)) ?? new Set()).add(placed.get(id)!.y))
+    for (const [d, ys] of rows) {
+      expect(ys.size, `level ${d}`).toBe(1)
+      if (d > 0) expect([...ys][0]).toBeGreaterThanOrEqual([...rows.get(d - 1)!][0] + BLOCK.h)
+    }
+  })
+
+  test('siblings run left to right in sibling order, the parent centred over them', () => {
+    const m = buildModel(uneven)
+    const { placed } = layoutClassic(m)
+    for (const id of m.order) {
+      const kids = m.nodes.get(id)!.children.map((k) => placed.get(k)!)
+      if (kids.length === 0) continue
+      for (let i = 1; i < kids.length; i++) expect(kids[i].x, `${kids[i].id}`).toBeGreaterThanOrEqual(kids[i - 1].x + BLOCK.w + BLOCK.colGap)
+      expect(placed.get(id)!.x).toBeCloseTo((kids[0].x + kids.at(-1)!.x) / 2)
+    }
+  })
+
+  test('a subtree tucks under a wider neighbour instead of waiting beside its whole width', () => {
+    // b is a lone leaf between two wide groups: packed by level, it sits nearer a than a's widest row.
+    const { placed } = layoutClassic(buildModel(uneven))
+    expect(placed.get('b')!.x).toBeLessThan(placed.get('a.y.3')!.x + BLOCK.w)
+  })
+
+  test('every track runs from its parent\'s bottom down to its child\'s top, in orthogonal legs', () => {
+    const m = buildModel(uneven)
+    const { placed, links } = layoutClassic(m)
+    const pairs = m.order.flatMap((id) => m.nodes.get(id)!.children.map((kid) => `${id}>${kid}`))
+    expect(links.map((l) => `${l.parent}>${l.child}`).sort()).toEqual(pairs.sort())
+    for (const l of links) {
+      const p = placed.get(l.parent)!
+      const c = placed.get(l.child)!
+      expect(l.points[0]).toEqual([p.x + BLOCK.w / 2, p.y + BLOCK.h])
+      expect(l.points.at(-1)).toEqual([c.x + BLOCK.w / 2, c.y])
+      l.points.slice(1).forEach(([x, y], i) => {
+        const [px, py] = l.points[i]
+        expect(x === px || y === py).toBe(true)
+      })
+    }
+  })
+
+  test('the layout starts at the origin and reports its size', () => {
+    const { placed, width, height } = layoutClassic(buildModel(uneven), 90)
+    const all = [...placed.values()]
+    expect(Math.min(...all.map((p) => p.x))).toBe(0)
+    expect(Math.min(...all.map((p) => p.y))).toBe(0)
+    expect(width).toBe(Math.max(...all.map((p) => p.x + BLOCK.w)))
+    expect(height).toBe(Math.max(...all.map((p) => p.y + 90)))
   })
 })
 

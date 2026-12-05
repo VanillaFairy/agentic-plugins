@@ -181,6 +181,75 @@ export function layoutTree(model: BoardModel, blockH: number = BLOCK.h): Layout 
   return out
 }
 
+// The classic tree's gap from a parent's bottom to its children's top; the track's bus runs
+// across its middle.
+const TREE_LEVEL_GAP = 48
+
+// A subtree of the classic tree: each child's offset from this block's left edge, and per level
+// below it (0 is this block's own) the leftmost and rightmost x its blocks reach.
+interface Fan {
+  id: string
+  kids: { fan: Fan; dx: number }[]
+  left: number[]
+  right: number[]
+}
+
+/**
+ * Each level is one row; a parent sits centred over its children, which run left to right in
+ * sibling order. Each child subtree moves left until, level by level, its blocks just clear those
+ * of the siblings before it: siblings keep the ordinary column gap, blocks of different subtrees
+ * further down keep twice that, so groups read apart.
+ */
+function fan(model: BoardModel, id: string): Fan {
+  const subs = (model.nodes.get(id)?.children ?? []).map((k) => fan(model, k))
+  if (subs.length === 0) return { id, kids: [], left: [0], right: [BLOCK.w] }
+  const offsets: number[] = []
+  const left: number[] = []
+  const right: number[] = []
+  for (const sub of subs) {
+    let dx = 0
+    if (offsets.length > 0) {
+      dx = -Infinity
+      for (let d = 0; d < Math.min(sub.left.length, right.length); d++) {
+        dx = Math.max(dx, right[d] + (d === 0 ? 1 : 2) * BLOCK.colGap - sub.left[d])
+      }
+    }
+    offsets.push(dx)
+    sub.left.forEach((l, d) => {
+      left[d] = Math.min(left[d] ?? Infinity, l + dx)
+      right[d] = Math.max(right[d] ?? -Infinity, sub.right[d] + dx)
+    })
+  }
+  const at = (offsets[0] + offsets[offsets.length - 1]) / 2
+  return {
+    id,
+    kids: subs.map((s, i) => ({ fan: s, dx: offsets[i] - at })),
+    left: [0, ...left.map((l) => l - at)],
+    right: [BLOCK.w, ...right.map((r) => r - at)],
+  }
+}
+
+export function layoutClassic(model: BoardModel, blockH: number = BLOCK.h): Layout {
+  const root = fan(model, model.root)
+  const out: Layout = { placed: new Map(), links: [], width: 0, height: 0 }
+  const step = blockH + TREE_LEVEL_GAP
+  const x0 = -Math.min(...root.left)
+  const put = (f: Fan, x: number, y: number): void => {
+    out.placed.set(f.id, { id: f.id, x, y })
+    const mid = x + BLOCK.w / 2
+    const busY = y + blockH + TREE_LEVEL_GAP / 2
+    for (const k of f.kids) {
+      const kx = x + k.dx
+      out.links.push({ parent: f.id, child: k.fan.id, points: [[mid, y + blockH], [mid, busY], [kx + BLOCK.w / 2, busY], [kx + BLOCK.w / 2, y + step]] })
+      put(k.fan, kx, y + step)
+    }
+  }
+  put(root, x0, 0)
+  out.width = Math.max(...root.right) + x0
+  out.height = root.left.length * step - TREE_LEVEL_GAP
+  return out
+}
+
 // Rails run in the gap right of a column: the first this far from the blocks, then every `step`
 // further out, squeezed when a gap holds more rails than fit.
 export const DEP_RAIL = { margin: 14, step: 8 }

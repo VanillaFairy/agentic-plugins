@@ -461,7 +461,7 @@ Wide (at least 900 px):
 ├────────────┬─────────────────────────────────────────┬───────────────────┤
 │ Find a node│                                         │ foundations/idle-  │
 │ ● reshape  │      board: tree, top down, compact,    │ rules, task, …     │
-│  ● found…  │      pan and zoom, [+][−][fit]          │ idle-rules         │
+│  ● found…  │  [+][−][fit] [Compact|Tree], pan, zoom  │ idle-rules         │
 │   ● entity │                                         │ title (serif)      │
 │   ● action │                                         │ ▌Waiting on you    │
 │ 250 px     │                                         │ 360 px, overlay    │
@@ -571,7 +571,18 @@ was), and the Open project button (the only filled button). Mode and spend hide 
 
   Tracks run from a spine down the parent's left edge, as orthogonal elbows with rounded
   corners, drawn in SVG by Preact.
-- Scale: 1:1 by default, centered. The fit button fits the whole tree and never scales above 1.
+- A second layout, the classic tree, is one switch away: a "Compact" / "Tree" segmented control
+  right of the zoom buttons (a radio group; the arrow keys flip it). In the tree each level is
+  one row, 48 px below the last; a parent sits centred over its children, which run left to
+  right in sibling order. Each child subtree moves left until, level by level, its blocks just
+  clear the siblings' before it: 48 px between siblings, 96 px between blocks of different
+  subtrees further down. Tracks drop from the parent's bottom centre to a bus halfway down the
+  gap, then into each child's top centre. The choice is remembered per browser in
+  `localStorage`, like the theme; compact is the default. Switching fits the new layout while
+  the blocks glide to their new places over 420 ms, tracks and arrows hidden until they land;
+  with reduced motion they jump.
+- Scale: 1:1 by default, centered. The fit button fits the whole tree and never scales above 1,
+  nor below the 0.25 zoom floor, centring at the scale it uses.
   Zoom and pan use `d3-zoom` on the SVG.
 - Blocks: an 8 px radius, the name, the status badge, then the facts, one per line.
 - Selecting a node (click, outline, tile or URL):
