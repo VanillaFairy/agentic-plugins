@@ -50,11 +50,13 @@ export type RunLog = {
   ended?: string
   // How many times the program started; a relaunch logs into the same home.
   starts: number
+  // The `seq` of the latest start. A dispatch before it that never returned died with an earlier start.
+  startSeq: number
   // Stands in for `seq` on a line without one: the order lines were read in.
   lines: number
 }
 
-export const emptyRunLog = (): RunLog => ({ sessions: new Map(), returns: new Map(), starts: 0, lines: 0 })
+export const emptyRunLog = (): RunLog => ({ sessions: new Map(), returns: new Map(), starts: 0, startSeq: 0, lines: 0 })
 
 // How the latest dispatch of `session` returned; undefined while it has not.
 export function returnOf(log: RunLog, session: string): string | undefined {
@@ -94,6 +96,7 @@ export function ingestRun(log: RunLog, raw: unknown): void {
   if (e.kind === 'run') {
     delete log.ended
     log.starts++
+    log.startSeq = seqOf(log, e)
   } else if (e.kind === 'ended') log.ended = text(record(e.result)?.status) || 'done'
   else if (e.kind === 'dispatched') ingestDispatch(log, e)
   else if (e.kind === 'returned' && typeof e.session === 'string') log.returns.set(e.session, { status: text(e.status), seq: seqOf(log, e) })
@@ -114,8 +117,8 @@ export type RunSource = {
 
 export const runNodeId = (run: string) => RUN_NODE + run
 
-function dispatchStatus(returned: string | undefined, runLive: boolean): AgentStatus {
-  if (returned === undefined) return runLive ? 'running' : 'killed'
+function dispatchStatus(returned: string | undefined, liveNow: boolean): AgentStatus {
+  if (returned === undefined) return liveNow ? 'running' : 'killed'
   if (returned === 'returned') return 'completed'
   // A host stop: agentics waits it out and dispatches the thread again.
   if (returned === 'stopped') return 'killed'
@@ -223,7 +226,7 @@ export function runNodes(src: RunSource, now: number): AgentNode[] {
   const kids: (AgentNode & { kind: 'dispatched' })[] = []
   for (const [session, d] of log.sessions) {
     const t = src.transcripts.get(session)
-    const status = dispatchStatus(returnOf(log, session), live)
+    const status = dispatchStatus(returnOf(log, session), live && d.seq > log.startSeq)
     kids.push({
       kind: 'dispatched',
       role: d.role,

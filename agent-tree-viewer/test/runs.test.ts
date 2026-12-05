@@ -58,6 +58,14 @@ describe('a run started by a session', () => {
     expect(nodes.open?.endedAt).toBeUndefined()
   })
 
+  it('ends a session an earlier start of the run left without a return, once the run starts again', () => {
+    const log = [{ kind: 'run' }, dispatched('orphan', 'a'), { kind: 'run' }, dispatched('now', 'b')]
+    const nodes = byId(source(0, log), 10)
+    expect(nodes.orphan?.status).toBe('killed')
+    expect(nodes.now?.status).toBe('running')
+    expect(nodes[runNodeId('r1')]).toMatchObject({ running: 1 })
+  })
+
   it('keeps one card for a session its thread resumes, as the latest dispatch left it', () => {
     const nodes = byId(source(0, [{ kind: 'run' }, dispatched('s1', 'scout'), returned('s1'), dispatched('s1', 'scout')]), 10)
     expect(Object.keys(nodes)).toHaveLength(2)
@@ -93,7 +101,7 @@ describe('a run started by a session', () => {
 
   it('counts every start of the run and every session under it, wherever a session hangs', () => {
     const log = [{ kind: 'run' }, ...execution, { kind: 'ended', result: { status: 'done' } }, { kind: 'run' }]
-    expect(byId(source(0, log), 10)[runNodeId('r1')]).toMatchObject({ starts: 2, sessions: execution.length, running: execution.length })
+    expect(byId(source(0, log), 10)[runNodeId('r1')]).toMatchObject({ starts: 2, sessions: execution.length, running: 0 })
   })
 })
 
