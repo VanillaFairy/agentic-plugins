@@ -606,7 +606,8 @@ export function tileKey(project: string, effort: string, t: Tile): string {
 export function tabTitle(tiles: Tile[], effort: string | null, version: string): string {
   const app = `Agentics Viewer ${version}`
   const name = effort ? `${app}: ${effort}` : app
-  return tiles.length === 0 ? name : `(${tiles.length}) ${name}`
+  const lit = tiles.filter((t) => t.kind === 'hold' || t.kind === 'stop').length
+  return lit === 0 ? name : `(${lit}) ${name}`
 }
 
 export function staleText(p: Problem, since: Date): string {
