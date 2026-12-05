@@ -431,7 +431,8 @@ the detail panel's first line. Hovering a block or row shows status and facts in
 | `escalated`, no `event.holder` (agentics before 7.2.0) | `--stop` border and a 16 % `--stop` fill | "escalated" | none |
 | `parked` or `escalated` with no event (agentics rolls a descendant's status up to every ancestor) | `--rule` border | none: the border says it | what is below: "1 with nobody", "2 waiting on you", "1 with the session", "4 need design" |
 | `merged`, `integrated`, `landed` | `--good` border and a 12 % `--good` fill | "merged", "integrated", "landed" | none |
-| `planned`, or `open` with `author: planner` | `--rule` border | "queued" | "`n` of `m` merged" for a folder |
+| `open` with `author: planner` and a `live` call: its planner is writing it (the viewer reads it as `active`) | `--work` border | "designing" | "`n` turns" |
+| `planned`, or `open` with `author: planner` and no `live` call | `--rule` border | "queued" | "`n` of `m` merged" for a folder |
 | `open` (a design node you write) | dashed `--hold` border and a 16 % `--hold` fill: it needs you to design it | "needs design" | "`n` blocking questions" from its folder's DESIGN.md; "not approved" or "edited since approval"; "design not started" when it has no folder of its own yet |
 | anything else | `--rule` border | the raw status | none |
 
@@ -533,6 +534,7 @@ was), and the Open project button (the only filled button). Mode and spend hide 
   until you open it.
 - Clicking a tile selects its node.
 - To the right, on wide screens: counts ("2 working", "1 merged", "1 queued", "3 need design").
+  "Working" counts active and approved leaves and the designs a planner is writing.
 - With no tiles, only the counts line shows.
 - The tab title names the effort and carries the count of lit tiles (stop and hold tiles; quiet ones never count), after the viewer's
   version: "(2) Agentics Viewer 1.6.0: <effort>"; with no effort chosen it is "Agentics Viewer

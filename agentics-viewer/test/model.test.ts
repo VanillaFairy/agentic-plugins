@@ -83,6 +83,13 @@ describe('lampAndWording', () => {
     expect(lampAndWording(n, null, []).wording).toBe('working')
   })
 
+  test('an active design is being written by its planner and counts its turns', () => {
+    const live = { dispatch: 'd.planner.planner-d.r1', turns: 7, tool: { name: 'Grep', target: 'x' }, at: '2026-10-08T10:00:00.000Z' }
+    const r = lampAndWording(node('d', { status: 'active', kind: 'design', live }), null, [])
+    expect(r.lamp).toBe('work')
+    expect(r.wording).toBe('designing, 7 turns')
+  })
+
   test('active folder counts merged children', () => {
     const n = node('a', { status: 'active', kind: 'composite' })
     const r = lampAndWording(n, null, ['merged', 'active', 'planned'])
@@ -414,9 +421,10 @@ describe('buildModel', () => {
       node('m3', { status: 'landed' }),
       node('q1', { status: 'planned' }),
       node('d1', { kind: 'design', status: 'open' }),
+      node('d2', { kind: 'design', status: 'active' }),
     ])
     const m = buildModel(s)
-    expect(m.counts).toEqual({ working: 2, merged: 3, queued: 1, needDesign: 1 })
+    expect(m.counts).toEqual({ working: 3, merged: 3, queued: 1, needDesign: 1 })
   })
 
   test('a folder\'s integration review is its own node, drawn after the work it reviews', () => {

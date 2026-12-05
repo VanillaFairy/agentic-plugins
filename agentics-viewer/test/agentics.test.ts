@@ -115,9 +115,9 @@ describe('runSnapshot', () => {
   test('a design the planner writes is queued; one you write, or of unknown author, still needs design', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'agentics-viewer-'))
     const nodes = [
-      { id: 'p', kind: 'design', author: 'planner', status: 'open' },
-      { id: 'y', kind: 'design', author: 'you', status: 'open' },
-      { id: 'old', kind: 'design', status: 'open' },
+      { id: 'p', kind: 'design', author: 'planner', status: 'open', live: null },
+      { id: 'y', kind: 'design', author: 'you', status: 'open', live: null },
+      { id: 'old', kind: 'design', status: 'open', live: null },
     ]
     fakeAgentics(dir, okBody.replace('nodes: []', `nodes: ${JSON.stringify(nodes)}`))
     const result = await runSnapshot({ path: dir, version: '4.16.0' }, 'proj', 'e')
@@ -125,6 +125,16 @@ describe('runSnapshot', () => {
     if (result.ok) {
       expect(Object.fromEntries(result.payload.nodes.map((n) => [n.id, n.status]))).toEqual({ p: 'planned', y: 'open', old: 'open' })
     }
+  })
+
+  test('a design its planner is writing right now is active, not queued', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agentics-viewer-'))
+    const live = { dispatch: 'p.planner.planner-p.r1', turns: 3, tool: { name: 'Grep', target: 'x' }, at: '2026-12-05T08:00:00.000Z' }
+    const nodes = [{ id: 'p', kind: 'design', author: 'planner', status: 'open', live }]
+    fakeAgentics(dir, okBody.replace('nodes: []', `nodes: ${JSON.stringify(nodes)}`))
+    const result = await runSnapshot({ path: dir, version: '4.16.0' }, 'proj', 'e')
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.payload.nodes[0].status).toBe('active')
   })
 
   test('an old agentics is agentics_too_old', async () => {

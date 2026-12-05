@@ -144,6 +144,7 @@ export function lampAndWording(
         if (n.live !== null) facts.push(turnWord(n.live.turns))
         return worded('work', n.stage ?? 'working', facts)
       }
+      if (n.kind === 'design') return worded('work', n.stage ?? 'designing', n.live !== null ? [turnWord(n.live.turns)] : [])
       return worded('work', 'working', [mergedFact(childStatuses)])
     }
     case 'approved':
@@ -361,6 +362,7 @@ export function buildModel(s: Snapshot): BoardModel {
       else if (n.status === 'planned') counts.queued++
     } else if (n.kind === 'design') {
       if (n.status === 'open') counts.needDesign++
+      else if (n.status === 'active') counts.working++
     }
   }
 
