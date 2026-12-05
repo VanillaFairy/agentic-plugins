@@ -51,7 +51,8 @@ export function attachZoom(
       const box = svg.getBoundingClientRect()
       const { width, height } = content()
       if (width === 0 || height === 0 || box.width === 0 || box.height === 0) return
-      const scale = Math.min(1, box.width / width, box.height / height)
+      // Clamped here, not by d3, so the translate below centres at the scale actually used.
+      const scale = Math.max(SCALE_EXTENT[0], Math.min(1, box.width / width, box.height / height))
       const tx = (box.width - width * scale) / 2
       const ty = (box.height - height * scale) / 2
       moveTo(zoomIdentity.translate(tx, ty).scale(scale))
