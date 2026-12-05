@@ -83,11 +83,14 @@ describe('lampAndWording', () => {
     expect(lampAndWording(n, null, []).wording).toBe('working')
   })
 
-  test('an active design is being written by its planner and counts its turns', () => {
-    const live = { dispatch: 'd.planner.planner-d.r1', turns: 7, tool: { name: 'Grep', target: 'x' }, at: '2026-10-08T10:00:00.000Z' }
-    const r = lampAndWording(node('d', { status: 'active', kind: 'design', live }), null, [])
-    expect(r.lamp).toBe('work')
-    expect(r.wording).toBe('designing, 7 turns')
+  test('a node above the leaves that a call works on is working, whatever its status says', () => {
+    const live = { dispatch: 'probe-d', turns: 7, tool: { name: 'Grep', target: 'x' }, at: '2026-10-08T10:00:00.000Z' }
+    const design = lampAndWording(node('d', { status: 'open', kind: 'design', live }), null, [])
+    expect(design.lamp).toBe('work')
+    expect(design.wording).toBe('designing, 7 turns')
+    const folder = lampAndWording(node('.', { status: 'parked', kind: 'composite', event: null, live }), null, ['merged', 'planned'])
+    expect(folder.lamp).toBe('work')
+    expect(folder.wording).toBe('working, 1 of 2 merged, 7 turns')
   })
 
   test('active folder counts merged children', () => {
@@ -410,7 +413,7 @@ describe('buildModel', () => {
     expect(m.tiles).toEqual([])
   })
 
-  test('counts cover leaves and design nodes', () => {
+  test('counts cover leaves, design nodes and any node a call works on', () => {
     const s = snap([
       node('.', { kind: 'composite', status: 'active' }),
       node('c1', { kind: 'composite', status: 'active' }),
@@ -421,10 +424,11 @@ describe('buildModel', () => {
       node('m3', { status: 'landed' }),
       node('q1', { status: 'planned' }),
       node('d1', { kind: 'design', status: 'open' }),
-      node('d2', { kind: 'design', status: 'active' }),
+      node('d2', { kind: 'design', status: 'open', live: { dispatch: 'p', turns: 1, tool: { name: 'Read', target: '' }, at: '' } }),
+      node('c2', { kind: 'composite', status: 'parked', live: { dispatch: 'q', turns: 1, tool: { name: 'Read', target: '' }, at: '' } }),
     ])
     const m = buildModel(s)
-    expect(m.counts).toEqual({ working: 3, merged: 3, queued: 1, needDesign: 1 })
+    expect(m.counts).toEqual({ working: 4, merged: 3, queued: 1, needDesign: 1 })
   })
 
   test('a folder\'s integration review is its own node, drawn after the work it reviews', () => {
@@ -850,6 +854,11 @@ describe('live activity', () => {
   test('a tool with no target, and one turn', () => {
     const now = new Date(at).getTime()
     expect(liveLine({ ...live, turns: 1, tool: { name: 'Read', target: '' } }, now)).toBe(`Running Read, 1 turn, last ${ago(at, now)}`)
+  })
+
+  test('a call that has made no tool call yet', () => {
+    const now = new Date(at).getTime()
+    expect(liveLine({ ...live, turns: 0, tool: { name: '', target: '' } }, now)).toBe(`Running, no tool call yet, 0 turns, last ${ago(at, now)}`)
   })
 })
 

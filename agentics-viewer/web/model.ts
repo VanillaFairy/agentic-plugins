@@ -120,6 +120,9 @@ function mergedFact(childStatuses: string[]): string {
   return `${merged} of ${total} merged`
 }
 
+// A node above the leaves with a call running on it. A leaf's call is already its own status's.
+const worksAbove = (n: SnapshotNode): boolean => n.kind !== 'leaf' && n.kind !== 'review' && n.live !== null
+
 export function lampAndWording(
   n: SnapshotNode,
   folder: SnapshotFolder | null,
@@ -131,6 +134,11 @@ export function lampAndWording(
     if (n.status === 'done') return worded('done', 'reviewed')
     if (n.status === 'not_earned') return worded('done', 'not earned')
     return n.stage !== null ? worded('work', n.stage) : worded('idle', 'queued')
+  }
+  if (worksAbove(n)) {
+    // A call works on it — its planner, a survey or a probe of its design — whatever its status says.
+    const facts = childStatuses.length > 0 ? [mergedFact(childStatuses)] : []
+    return worded('work', n.stage ?? (n.kind === 'design' ? 'designing' : 'working'), [...facts, turnWord(n.live!.turns)])
   }
   if ((n.status === 'parked' || n.status === 'escalated') && !isStopped(n)) {
     // No status of its own: its border says something below needs you, its facts say what.
@@ -144,7 +152,6 @@ export function lampAndWording(
         if (n.live !== null) facts.push(turnWord(n.live.turns))
         return worded('work', n.stage ?? 'working', facts)
       }
-      if (n.kind === 'design') return worded('work', n.stage ?? 'designing', n.live !== null ? [turnWord(n.live.turns)] : [])
       return worded('work', 'working', [mergedFact(childStatuses)])
     }
     case 'approved':
@@ -355,15 +362,12 @@ export function buildModel(s: Snapshot): BoardModel {
 
   const counts: Counts = { working: 0, merged: 0, queued: 0, needDesign: 0 }
   for (const n of s.nodes) {
-    if (n.kind !== 'leaf' && n.kind !== 'design') continue
-    if (n.kind === 'leaf') {
+    if (worksAbove(n)) counts.working++
+    else if (n.kind === 'leaf') {
       if (n.status === 'active' || n.status === 'approved') counts.working++
       else if (MERGED_STATUSES.has(n.status)) counts.merged++
       else if (n.status === 'planned') counts.queued++
-    } else if (n.kind === 'design') {
-      if (n.status === 'open') counts.needDesign++
-      else if (n.status === 'active') counts.working++
-    }
+    } else if (n.kind === 'design' && n.status === 'open') counts.needDesign++
   }
 
   return { root: '.', nodes, order, tiles, counts }
@@ -494,6 +498,7 @@ function turnWord(turns: number): string {
 
 // What the running call on a node is doing: its latest tool and target, its turns, and how long ago.
 export function liveLine(live: LiveActivity, now: number): string {
+  if (live.tool.name === '') return `Running, no tool call yet, ${turnWord(live.turns)}, last ${ago(live.at, now)}`
   const tool = live.tool.target !== '' ? `${live.tool.name} ${live.tool.target}` : live.tool.name
   return `Running ${tool}, ${turnWord(live.turns)}, last ${ago(live.at, now)}`
 }

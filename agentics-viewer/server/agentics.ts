@@ -83,12 +83,12 @@ function interpret<T>(loc: AgenticsLocation, stdout: string, timedOut: boolean, 
 }
 
 // A design develop's planner writes waits on nobody: the regular process takes it, and anything
-// it can't settle comes back as a park. So it is active while its planner is writing it, and
-// queued, like any node not yet started, otherwise.
+// it can't settle comes back as a park. So while no call works on it, it is queued, like any node
+// not yet started.
 function queuePlannerDesigns(s: Snapshot): Snapshot {
   return {
     ...s,
-    nodes: s.nodes.map((n) => (n.status === 'open' && n.author === 'planner' ? { ...n, status: n.live !== null ? 'active' : 'planned' } : n)),
+    nodes: s.nodes.map((n) => (n.status === 'open' && n.author === 'planner' && n.live === null ? { ...n, status: 'planned' } : n)),
   }
 }
 
