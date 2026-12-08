@@ -6,19 +6,22 @@ import type { Clock, TimerHandle } from './clock.ts'
 import type { SchedulerOptions, Scheduler } from './watch.ts'
 import { createScheduler, watchStore } from './watch.ts'
 import type { AgenticsLocation, RunResult } from './agentics.ts'
-import { runList, runSnapshot } from './agentics.ts'
+import { isAgenticsFolder, runList, runSnapshot } from './agentics.ts'
 import type { EffortsList, Problem, Snapshot } from '../shared/snapshot.ts'
 import type { FolderPick } from './windows.ts'
 import type { ViewerState } from './state.ts'
 import { addRecent, projectKey, readState, writeState } from './state.ts'
 import { createDiscovery, latestEffort, recentProjects } from './projects.ts'
 import { diffAlerts } from './alerts.ts'
+import type { FolderChecks, SettingField, SettingProblem } from './settings.ts'
+import { applySettings, settingFields } from './settings.ts'
 
 export interface AppDeps {
   stateFile: string
   distDir: string
   clock: Clock
   locate: () => AgenticsLocation | Problem
+  installedAgentics?: () => string | null
   toast: (title: string, body: string) => Promise<void>
   pickFolder: () => Promise<FolderPick>
   log: (m: string) => void
@@ -100,7 +103,12 @@ function mimeFor(path: string): string {
   return dot === -1 ? 'application/octet-stream' : (MIME[path.slice(dot)] ?? 'application/octet-stream')
 }
 
-export function createApp(deps: AppDeps): { handle: Handler; close(): Promise<void> } {
+export interface AppSettings {
+  fields(): SettingField[]
+  save(values: Record<string, unknown>): Promise<SettingProblem[]>
+}
+
+export function createApp(deps: AppDeps): { handle: Handler; close(): Promise<void>; settings: AppSettings } {
   const heartbeatMs = deps.heartbeatMs ?? 15000
   const discovery = createDiscovery(deps.clock)
 
@@ -111,9 +119,26 @@ export function createApp(deps: AppDeps): { handle: Handler; close(): Promise<vo
   const keys = new Map<string, KeyState>()
   const allStreams = new Set<StreamConn>()
 
+  // A runPair still in flight after close() must not write its older state over a new instance's.
+  let closed = false
+
   function saveState(next: ViewerState): void {
+    if (closed) return
     state = next
     writeState(deps.stateFile, state)
+  }
+
+  const folderChecks: FolderChecks = {
+    isFolder: (p) => existsSync(p) && statSync(p).isDirectory(),
+    isAgentics: isAgenticsFolder,
+  }
+  const settings: AppSettings = {
+    fields: () => settingFields(state, (deps.installedAgentics ?? (() => null))()),
+    save: async (values) => {
+      const result = applySettings(state, values, folderChecks)
+      if (result.problems.length === 0) saveState(result.state)
+      return result.problems
+    },
   }
 
   function failOrStale(effortState: EffortState, problem: Problem): void {
@@ -359,7 +384,9 @@ export function createApp(deps: AppDeps): { handle: Handler; close(): Promise<vo
 
   return {
     handle,
+    settings,
     close(): Promise<void> {
+      closed = true
       if (heartbeatTimer !== null) deps.clock.clearTimeout(heartbeatTimer)
       for (const conn of [...allStreams]) conn.res.end()
       for (const keyState of keys.values()) {

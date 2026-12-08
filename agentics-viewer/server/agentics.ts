@@ -10,14 +10,18 @@ const DEFAULT_TIMEOUT_MS = 10000
 const MAX_BUFFER_BYTES = 64 * 1024 * 1024
 
 export function locateAgentics(opts: { override: string | null; installedPlugins: string }): AgenticsLocation | Problem {
-  const candidate = opts.override ?? readInstallPath(opts.installedPlugins)
-  if (candidate === null || !existsSync(join(candidate, 'lib', 'status.mjs'))) {
+  const candidate = opts.override ?? installedAgenticsPath(opts.installedPlugins)
+  if (candidate === null || !isAgenticsFolder(candidate)) {
     return { code: 'agentics_missing', path: candidate ?? opts.installedPlugins }
   }
   return { path: candidate, version: readVersion(candidate) }
 }
 
-function readInstallPath(installedPlugins: string): string | null {
+export function isAgenticsFolder(path: string): boolean {
+  return existsSync(join(path, 'lib', 'status.mjs'))
+}
+
+export function installedAgenticsPath(installedPlugins: string): string | null {
   try {
     const data = JSON.parse(readFileSync(installedPlugins, 'utf8'))
     const installPath = data?.plugins?.['agentics@vanillafairy']?.[0]?.installPath
