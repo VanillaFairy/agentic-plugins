@@ -4,7 +4,8 @@ import type { AppStateName, HostToShell } from '../common/messages.ts'
 export type HostStatus = 'starting' | 'up' | 'port-taken' | 'down'
 // standalone: the address a second copy answers at, while the warning shows;
 // dismissedStandalone: the address the user dismissed, so the same finding doesn't come back
-export type Tab = { id: string; title: string; state: AppStateName; version?: string; error?: string; standalone?: string; dismissedStandalone?: string }
+// name: the configured viewer name, for headlines; title: the page's own live title, for the tab strip
+export type Tab = { id: string; name: string; title: string; state: AppStateName; version?: string; error?: string; standalone?: string; dismissedStandalone?: string }
 export type ShellView = { host: { status: HostStatus; port: number; exitCode?: number | null; startedAt?: number }; tabs: Tab[]; front: string }
 export type ShellEvent =
   | HostToShell
@@ -16,7 +17,7 @@ export type ShellEvent =
 export type Dot = 'busy' | 'ready' | 'failed' | 'host-down'
 
 export function initialView(viewers: ReadonlyArray<{ id: string; title: string }>, port: number, front: string | undefined): ShellView {
-  const tabs: Tab[] = viewers.map((v) => ({ id: v.id, title: v.title, state: 'starting' }))
+  const tabs: Tab[] = viewers.map((v) => ({ id: v.id, name: v.title, title: v.title, state: 'starting' }))
   const frontId = tabs.some((t) => t.id === front) ? front! : (tabs[0]?.id ?? '')
   return { host: { status: 'starting', port }, tabs, front: frontId }
 }
@@ -63,6 +64,8 @@ export function reduce(view: ShellView, event: ShellEvent): ShellView {
       if (event.code === RESTART_EXIT_CODE) {
         return { ...view, host: { ...view.host, status: 'starting' }, tabs: view.tabs.map((t) => ({ ...t, state: 'starting' })) }
       }
+      // The host exits right after saying the port is taken; the banner keeps naming the port.
+      if (view.host.status === 'port-taken') return { ...view, host: { ...view.host, exitCode: event.code } }
       return { ...view, host: { ...view.host, status: 'down', exitCode: event.code } }
     case 'title':
       return withTab(view, event.id, (t) => ({ ...t, title: event.title }))
