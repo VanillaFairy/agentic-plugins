@@ -97,6 +97,15 @@ describe('saveSettings', () => {
     expect(readFileSync(configPath(h), 'utf8')).toBe('[1, 2]')
   })
 
+  it('refuses to save when the file exists but cannot be read', () => {
+    const h = home()
+    mkdirSync(configPath(h), { recursive: true })
+    const problems = saveSettings(h, { maxAgeDays: 4 })
+    expect(problems.map(p => p.key)).toEqual(['maxAgeDays'])
+    expect(problems[0]?.message).toContain(configPath(h))
+    expect(existsSync(`${configPath(h)}.tmp`)).toBe(false)
+  })
+
   it('a leftover temp file does not block a save', () => {
     const h = home()
     writeFile(h, JSON.stringify({ port: 6001 }))

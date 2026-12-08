@@ -29,12 +29,12 @@ const CHECKS: Record<string, (v: unknown) => string | undefined> = {
   port: v => (whole(v, 1, 65535) ? undefined : 'Enter a port from 1 to 65535.'),
 }
 
-function readObject(file: string): Record<string, unknown> | 'absent' | 'malformed' {
+function readObject(file: string): Record<string, unknown> | 'absent' | 'malformed' | 'unreadable' {
   let text: string
   try {
     text = readFileSync(file, 'utf8')
-  } catch {
-    return 'absent'
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'absent' : 'unreadable'
   }
   try {
     const parsed: unknown = JSON.parse(text)
@@ -49,6 +49,9 @@ export function saveSettings(home: string, values: Record<string, unknown>): Set
   const current = readObject(file)
   if (current === 'malformed') {
     return Object.keys(values).map(key => ({ key, message: `${file} is not valid JSON. Fix or delete it, then save again.` }))
+  }
+  if (current === 'unreadable') {
+    return Object.keys(values).map(key => ({ key, message: `${file} could not be read. Close whatever is using it, then save again.` }))
   }
   const problems: SettingProblem[] = []
   for (const [key, value] of Object.entries(values)) {
