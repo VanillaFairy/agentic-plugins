@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viewer shell: Settings dialog mockup</title>
+<style>
+:root {
+  --chrome: #e4e7ea;
+  --chrome-edge: #c9ced3;
+  --surface: #fbfcfc;
+  --rail: #f0f2f4;
+  --ink: #1d232a;
+  --muted: #646e78;
+  --rule: #d5dadf;
+  --field: #ffffff;
+  --field-edge: #b9c0c7;
+  --focus: #2f6db5;
+  --bad: #c0402e;
+  --scrim: rgba(29, 35, 42, 0.38);
+  --shadow: 0 24px 60px rgba(29, 35, 42, 0.32), 0 2px 6px rgba(29, 35, 42, 0.18);
+  /* Each viewer's own identity, taken from its stylesheet. */
+  --tree-live: #c27712;
+  --tree-face: 'Sofia Sans Semi Condensed', 'Sofia Sans', 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+  --agx-good: #3e7d1f;
+  --agx-panel: #eef0eb;
+  --agx-face: 'Bahnschrift', 'DIN Alternate', 'Segoe UI', sans-serif;
+  --ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --ui-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, monospace;
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --chrome: #1b2026;
+  --chrome-edge: #2c333b;
+  --surface: #20262d;
+  --rail: #1a1f25;
+  --ink: #e2e7ec;
+  --muted: #95a0aa;
+  --rule: #323a43;
+  --field: #171b20;
+  --field-edge: #46505a;
+  --focus: #6fa6e6;
+  --bad: #ff7d6b;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
+  --tree-live: #f0a63c;
+  --agx-good: #7fc75a;
+  --agx-panel: #262b2f;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 14px/1.45 var(--ui);
+  color: var(--ink);
+  background: var(--chrome);
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+/* ---------- the shell window behind the dialog ---------- */
+.strip {
+  display: flex;
+  align-items: end;
+  gap: 2px;
+  padding: 6px 8px 0;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--chrome-edge);
+}
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 8px;
+  border-radius: 7px 7px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.tab.front { background: var(--surface); color: var(--ink); }
+.tab .lamp { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.tab.tree .lamp { background: var(--tree-live); }
+.tab.agx .lamp { background: var(--agx-good); }
+.strip .spacer { flex: 1; }
+.gear {
+  align-self: center;
+  margin-bottom: 4px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.gear:hover, .gear[aria-expanded='true'] { background: var(--rail); color: var(--ink); }
+.gear:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+.viewer-behind {
+  background: var(--surface);
+  padding: 24px;
+  overflow: hidden;
+}
+.ghost { background: var(--rail); border-radius: 6px; height: 14px; margin-bottom: 12px; }
+
+/* ---------- the dialog ---------- */
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.scrim[hidden] { display: none; }
+
+.dialog {
+  width: min(820px, 100%);
+  height: min(580px, 100%);
+  display: grid;
+  grid-template-columns: 216px 1fr;
+  grid-template-rows: 1fr auto;
+  background: var(--surface);
+  border: 1px solid var(--chrome-edge);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+/* left: the section list */
+.rail {
+  grid-row: 1 / 3;
+  background: var(--rail);
+  border-right: 1px solid var(--rule);
+  padding: 18px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rail h2 {
+  font: 600 20px/1.2 var(--ui-display);
+  margin: 0 10px 16px;
+}
+.section-link {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 1px 8px;
+  width: 100%;
+  padding: 9px 10px 9px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.section-link:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.section-link:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.section-link[aria-current='true'] { background: var(--surface); box-shadow: 0 0 0 1px var(--rule); }
+.section-link[aria-current='true']::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--marker, var(--ink));
+}
+.section-link .name { font-size: 14.5px; }
+.section-link .state { grid-column: 1; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.section-link .lamp { width: 7px; height: 7px; border-radius: 50%; }
+.section-link .dirty {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--focus);
+}
+.section-link .dirty[hidden] { display: none; }
+
+/* each viewer speaks in its own voice in the list */
+.section-link.tree { --marker: var(--tree-live); }
+.section-link.tree .name { font: 600 15.5px/1.2 var(--tree-face); letter-spacing: 0.005em; }
+.section-link.tree .lamp { background: var(--tree-live); }
+.section-link.agx { --marker: var(--agx-good); }
+.section-link.agx .name { font: 400 14.5px/1.2 var(--agx-face); letter-spacing: 0.01em; }
+.section-link.agx .lamp { background: var(--agx-good); box-shadow: 0 0 0 2px color-mix(in srgb, var(--agx-good) 22%, transparent); }
+
+.rail .about { margin-top: auto; padding: 0 10px; font-size: 12px; color: var(--muted); }
+
+/* right: the section content */
+.content {
+  overflow-y: auto;
+  padding: 22px 28px 8px;
+}
+.content section[hidden] { display: none; }
+.head { margin-bottom: 18px; }
+.head h3 { margin: 0; font: 600 20px/1.2 var(--ui-display); }
+.head.tree h3 { font: 600 22px/1.15 var(--tree-face); }
+.head.agx h3 { font: 400 21px/1.15 var(--agx-face); letter-spacing: 0.01em; }
+.head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.head .status { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+.head .status .lamp { width: 8px; height: 8px; border-radius: 50%; }
+.head.tree .lamp { background: var(--tree-live); }
+.head.agx .lamp { background: var(--agx-good); }
+
+.group { margin: 0 0 20px; }
+.group h4 {
+  margin: 0 0 4px;
+  font: 600 13px/1.3 var(--ui);
+  color: var(--muted);
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 24px;
+  align-items: center;
+  padding: 11px 0;
+  border-top: 1px solid var(--rule);
+}
+.group h4 + .row { border-top: 0; }
+.row.stack { grid-template-columns: 1fr; }
+.row label, .row .label { font-size: 14px; }
+.row .hint { grid-column: 1; font-size: 12.5px; color: var(--muted); max-width: 52ch; }
+.row .control { grid-column: 2; grid-row: 1 / 3; display: flex; align-items: center; gap: 8px; }
+.row.stack .control { grid-column: 1; grid-row: auto; }
+.problem { grid-column: 1 / -1; color: var(--bad); font-size: 12.5px; }
+
+input[type='number'], input[type='text'], select {
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--field-edge);
+  border-radius: 5px;
+  padding: 5px 8px;
+  min-height: 30px;
+}
+input[type='number'] { width: 76px; text-align: right; font-variant-numeric: tabular-nums; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+input[aria-invalid='true'] { border-color: var(--bad); }
+.unit { color: var(--muted); font-size: 13px; }
+
+.seg { display: inline-flex; border: 1px solid var(--field-edge); border-radius: 6px; overflow: hidden; }
+.seg button { font: inherit; font-size: 13px; padding: 5px 12px; border: 0; background: var(--field); color: var(--ink); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--field-edge); }
+.seg button[aria-pressed='true'] { background: var(--ink); color: var(--surface); }
+
+.switch { position: relative; width: 38px; height: 22px; flex: none; }
+.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.switch span { position: absolute; inset: 0; border-radius: 11px; background: var(--field-edge); transition: background 0.15s; pointer-events: none; }
+.switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: transform 0.15s; }
+.switch input:checked + span { background: var(--ink); }
+.switch input:checked + span::after { transform: translateX(16px); }
+.switch input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.btn {
+  font: inherit;
+  font-size: 13.5px;
+  padding: 6px 14px;
+  min-height: 32px;
+  border-radius: 6px;
+  border: 1px solid var(--field-edge);
+  background: var(--field);
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--muted); padding: 4px 8px; min-height: 0; }
+.btn.quiet:hover { color: var(--ink); }
+
+.path { font: 12.5px/1.4 var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+
+.folders { list-style: none; margin: 6px 0 0; padding: 0; border: 1px solid var(--field-edge); border-radius: 6px; background: var(--field); }
+.folders li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 6px 5px 10px; }
+.folders li + li { border-top: 1px solid var(--rule); }
+.folders .add { padding: 4px 6px; }
+
+.radio { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; }
+.radio input { margin: 3px 0 0; accent-color: var(--ink); }
+.radio .path { display: block; color: var(--muted); }
+
+/* footer */
+.foot {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 28px;
+  border-top: 1px solid var(--rule);
+}
+.foot .note { flex: 1; font-size: 12.5px; color: var(--muted); }
+
+.mock-note {
+  position: fixed;
+  right: 12px;
+  bottom: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.mock-note button { font: inherit; }
+
+@media (max-width: 640px) {
+  .dialog { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; height: 100%; }
+  .rail { grid-row: auto; flex-direction: row; overflow-x: auto; padding: 10px; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .rail h2, .rail .about { display: none; }
+  .section-link { width: auto; flex: none; }
+  .foot { grid-column: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch span, .switch span::after { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="strip">
+  <div class="tab tree front"><span class="lamp"></span>Agent Tree Viewer 3.3.6 : rename the save slots</div>
+  <div class="tab agx"><span class="lamp"></span>Agentics viewer 6.6.0</div>
+  <div class="spacer"></div>
+  <button class="gear" id="gear" aria-label="Settings" aria-haspopup="dialog" aria-expanded="true" title="Settings (Ctrl+,)">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3.2"/>
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
+    </svg>
+  </button>
+</header>
+<main class="viewer-behind" aria-hidden="true">
+  <div class="ghost" style="width: 28%"></div>
+  <div class="ghost" style="width: 46%"></div>
+  <div class="ghost" style="width: 38%"></div>
+</main>
+
+<div class="scrim" id="scrim">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+
+    <nav class="rail" aria-label="Settings sections">
+      <h2 id="settings-title">Settings</h2>
+      <button class="section-link" data-section="general" aria-current="true">
+        <span class="name">General</span>
+        <span class="state">Window, theme, server</span>
+        <span class="dirty" hidden title="Unsaved changes"></span>
+      </button>
+      <button class="section-link tree" data-section="tree">
+        <span class="name">Agent tree viewer</span>
+        <span class="state"><span class="lamp"></span>Running 3.3.6</span>
+        <span class="dirty" hidden title="Unsaved changes"></span>
+      </button>
+      <button class="section-link agx" data-section="agx">
+        <span class="name">Agentics viewer</span>
+        <span class="state"><span class="lamp"></span>Running 6.6.0</span>
+        <span class="dirty" hidden title="Unsaved changes"></span>
+      </button>
+      <p class="about">Viewer shell 1.0.0<br>Server on Node 26.6</p>
+    </nav>
+
+    <div class="content">
+
+      <!-- General -->
+      <section data-section="general">
+        <div class="head">
+          <h3>General</h3>
+          <p>How the window looks and starts, and the server both viewers run in.</p>
+        </div>
+
+        <div class="group">
+          <h4>Appearance</h4>
+          <div class="row">
+            <span class="label" id="theme-label">Theme</span>
+            <span class="hint">Both viewers follow this. The Agentics viewer's own theme switch still wins inside its tab.</span>
+            <div class="control">
+              <div class="seg" role="group" aria-labelledby="theme-label">
+                <button aria-pressed="true" data-theme-choice="">Windows</button>
+                <button aria-pressed="false" data-theme-choice="light">Light</button>
+                <button aria-pressed="false" data-theme-choice="dark">Dark</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="group">
+          <h4>Startup</h4>
+          <div class="row">
+            <label for="signin">Open when I sign in to Windows</label>
+            <div class="control"><span class="switch"><input type="checkbox" id="signin" data-dirty><span></span></span></div>
+          </div>
+          <div class="row">
+            <label for="restore">Reopen the pages I had open</label>
+            <span class="hint">Each tab goes back to the session or effort it showed when you closed the window.</span>
+            <div class="control"><span class="switch"><input type="checkbox" id="restore" checked data-dirty><span></span></span></div>
+          </div>
+        </div>
+
+        <div class="group">
+          <h4>Server</h4>
+          <div class="row">
+            <label for="host-port">Port</label>
+            <span class="hint">Both viewers are served on this port. Saving a new one restarts the server.</span>
+            <div class="control"><input type="number" id="host-port" value="5180" min="1" max="65535" data-dirty></div>
+          </div>
+          <div class="row">
+            <span class="label">Running for 2 h 14 min</span>
+            <span class="hint">Restarting picks up code changes in both viewers and reloads both tabs.</span>
+            <div class="control">
+              <button class="btn quiet">Open log</button>
+              <button class="btn">Restart server</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Agent tree viewer -->
+      <section data-section="tree" hidden>
+        <div class="head tree">
+          <h3>Agent tree viewer</h3>
+          <p><span class="status"><span class="lamp"></span>Running 3.3.6</span></p>
+        </div>
+
+        <div class="group">
+          <h4>Tab</h4>
+          <div class="row">
+            <label for="tree-show">Show this tab</label>
+            <div class="control"><span class="switch"><input type="checkbox" id="tree-show" checked data-dirty><span></span></span></div>
+          </div>
+          <div class="row">
+            <span class="label">Folder</span>
+            <span class="hint path">C:\work\claude\vanillafairy\agent-tree-viewer</span>
+            <div class="control"><button class="btn">Change…</button></div>
+          </div>
+        </div>
+
+        <div class="group">
+          <h4>Sessions</h4>
+          <div class="row">
+            <label for="tree-age">Leave out sessions untouched for more than</label>
+            <span class="hint">Older sessions drop out of the list on the left.</span>
+            <div class="control"><input type="number" id="tree-age" value="14" min="1" data-dirty><span class="unit">days</span></div>
+          </div>
+          <div class="row">
+            <label for="tree-stale">Show a running agent as stopped after</label>
+            <span class="hint">Counted from the last line its transcript wrote.</span>
+            <div class="control"><input type="number" id="tree-stale" value="0" min="1" aria-invalid="true" aria-describedby="tree-stale-problem" data-dirty><span class="unit">minutes</span></div>
+            <p class="problem" id="tree-stale-problem">Enter a number of minutes above 0.</p>
+          </div>
+        </div>
+
+        <div class="group">
+          <h4>When started on its own</h4>
+          <div class="row">
+            <label for="tree-port">Port</label>
+            <span class="hint">Used when you run start.bat in the viewer's folder. Inside this window it shares the server's port.</span>
+            <div class="control"><input type="number" id="tree-port" value="5183" min="1" max="65535" data-dirty></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Agentics viewer -->
+      <section data-section="agx" hidden>
+        <div class="head agx">
+          <h3>Agentics viewer</h3>
+          <p><span class="status"><span class="lamp"></span>Running 6.6.0</span></p>
+        </div>
+
+        <div class="group">
+          <h4>Tab</h4>
+          <div class="row">
+            <label for="agx-show">Show this tab</label>
+            <div class="control"><span class="switch"><input type="checkbox" id="agx-show" checked data-dirty><span></span></span></div>
+          </div>
+          <div class="row">
+            <span class="label">Folder</span>
+            <span class="hint path">C:\work\claude\vanillafairy\agentics-viewer</span>
+            <div class="control"><button class="btn">Change…</button></div>
+          </div>
+        </div>
+
+        <div class="group">
+          <h4>Finding projects</h4>
+          <div class="row stack">
+            <span class="label">Look for projects in these folders</span>
+            <span class="hint">A folder counts as a project when it holds agentics work.</span>
+            <div class="control" style="display: block">
+              <ul class="folders">
+                <li><span class="path">C:\work</span><button class="btn quiet" aria-label="Remove C:\work">Remove</button></li>
+                <li class="add"><button class="btn quiet">Add folder…</button></li>
+              </ul>
+            </div>
+          </div>
+          <div class="row">
+            <label for="agx-depth">Search this many folders deep</label>
+            <span class="hint">Deeper finds more projects and takes longer.</span>
+            <div class="control"><input type="number" id="agx-depth" value="4" min="1" max="12" data-dirty></div>
+          </div>
+          <div class="row stack">
+            <span class="label">Recent projects</span>
+            <div class="control" style="display: block">
+              <ul class="folders">
+                <li><span class="path">C:\work\claude\vanillafairy</span><button class="btn quiet">Remove</button></li>
+                <li><span class="path">C:\work\eva-plays</span><button class="btn quiet">Remove</button></li>
+                <li><span class="path">C:\work\sofia-plays</span><button class="btn quiet">Remove</button></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="group">
+          <h4>Agentics plugin</h4>
+          <div class="row stack">
+            <label class="radio"><input type="radio" name="plugin" checked data-dirty>
+              <span>Use the installed plugin<span class="path">…\.claude\plugins\cache\…\agentics</span></span></label>
+            <label class="radio"><input type="radio" name="plugin" data-dirty>
+              <span>Use a folder I pick<span class="path">For a checkout of the plugin you're working on.</span></span></label>
+          </div>
+        </div>
+
+        <div class="group">
+          <h4>When started on its own</h4>
+          <div class="row">
+            <label for="agx-port">Port</label>
+            <span class="hint">Used when you run start.bat in the viewer's folder. Inside this window it shares the server's port.</span>
+            <div class="control"><input type="number" id="agx-port" value="5192" min="1" max="65535" data-dirty></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="foot">
+      <span class="note" id="note">Saving a viewer's settings reloads its tab.</span>
+      <button class="btn" id="cancel">Cancel</button>
+      <button class="btn primary" id="save">Save</button>
+    </footer>
+  </div>
+</div>
+
+<p class="mock-note">Mockup. <button id="flip">Switch to dark</button></p>
+
+<script>
+const links = [...document.querySelectorAll('.section-link')]
+const sections = [...document.querySelectorAll('.content section')]
+function show(id) {
+  links.forEach(l => l.setAttribute('aria-current', String(l.dataset.section === id)))
+  sections.forEach(s => { s.hidden = s.dataset.section !== id })
+}
+links.forEach(l => l.addEventListener('click', () => show(l.dataset.section)))
+
+function markDirty(el) {
+  const id = el.closest('section').dataset.section
+  document.querySelector(`.section-link[data-section="${id}"] .dirty`).hidden = false
+  const n = document.querySelectorAll('.section-link .dirty:not([hidden])').length
+  document.getElementById('note').textContent = n === 1 ? '1 section has unsaved changes.' : `${n} sections have unsaved changes.`
+}
+document.querySelectorAll('[data-dirty]').forEach(el => el.addEventListener('change', () => markDirty(el)))
+
+document.querySelectorAll('[data-theme-choice]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-theme-choice]').forEach(o => o.setAttribute('aria-pressed', String(o === b)))
+  const t = b.dataset.themeChoice
+  if (t) document.documentElement.dataset.theme = t
+  else delete document.documentElement.dataset.theme
+  markDirty(b)
+}))
+document.getElementById('flip').addEventListener('click', e => {
+  const dark = document.documentElement.dataset.theme === 'dark'
+  if (dark) delete document.documentElement.dataset.theme
+  else document.documentElement.dataset.theme = 'dark'
+  e.target.textContent = dark ? 'Switch to dark' : 'Switch to light'
+})
+document.getElementById('gear').addEventListener('click', () => { document.getElementById('scrim').hidden = false })
+document.getElementById('cancel').addEventListener('click', () => { document.getElementById('scrim').hidden = true })
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('scrim').hidden = true })
+</script>
+</body>
+</html>
