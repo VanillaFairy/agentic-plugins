@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { realClock } from '../server/clock.ts'
 import { statePath } from '../server/state.ts'
-import { createApp } from '../server/app.ts'
+import { createApp, guarded } from '../server/app.ts'
+import { serve } from './serve.ts'
 import type { AppDeps } from '../server/app.ts'
 import type { AgenticsLocation } from '../server/agentics.ts'
 import type { Snapshot } from '../shared/snapshot.ts'
@@ -151,7 +152,6 @@ async function buildWiringApp(store: string, eventsFile: string, overrides: Part
   fakeAgentics(agenticsDir, store, eventsFile, runLogFile)
 
   const deps: AppDeps = {
-    port: 0,
     stateFile: statePath(home),
     distDir,
     clock: realClock,
@@ -162,11 +162,10 @@ async function buildWiringApp(store: string, eventsFile: string, overrides: Part
     ...overrides,
   }
   const app = createApp(deps)
-  await new Promise<void>((resolve) => app.server.on('listening', resolve))
-  const address = app.server.address()
-  const port = typeof address === 'object' && address !== null ? address.port : 0
-  cleanups.push(() => app.close())
-  return { app, base: `http://127.0.0.1:${port}`, runLogFile }
+  const served = await serve(guarded(app.handle))
+  cleanups.push(() => served.close())
+  cleanups.push(() => app.close()) // pushed last so it runs first: open streams end before the server closes
+  return { app, base: served.base, runLogFile }
 }
 
 function connect(h: Harness, project: string): SseClient {

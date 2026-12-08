@@ -12,7 +12,7 @@ import { realClock } from './clock.ts'
 import { locateAgentics } from './agentics.ts'
 import { showToast, pickFolder, openBrowser } from './windows.ts'
 import { readState, statePath } from './state.ts'
-import { createApp, PACKAGE_VERSION } from './app.ts'
+import { createApp, guarded, PACKAGE_VERSION } from './app.ts'
 import { needsBuild, startDecision, RESTART_EXIT_CODE } from './start.ts'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -129,7 +129,6 @@ async function main(): Promise<void> {
   }
 
   const app = createApp({
-    port: state.port,
     stateFile,
     distDir: join(VIEWER_ROOT, 'dist'),
     clock: realClock,
@@ -143,7 +142,9 @@ async function main(): Promise<void> {
     log: console.log,
   })
 
-  await new Promise<void>((resolve) => app.server.on('listening', resolve))
+  const server = http.createServer(guarded(app.handle))
+  server.listen(state.port, '127.0.0.1')
+  await new Promise<void>((resolve) => server.on('listening', resolve))
   console.log(`agentics viewer ${PACKAGE_VERSION} at ${url}`)
   if (open) openBrowser(url)
 
@@ -151,10 +152,12 @@ async function main(): Promise<void> {
     const version = versionOnDisk()
     if (version === null || version === PACKAGE_VERSION) return
     console.log(`agentics viewer ${PACKAGE_VERSION} -> ${version}, restarting`)
+    server.close()
     void app.close().then(() => process.exit(RESTART_EXIT_CODE))
   })
 
   process.on('SIGINT', () => {
+    server.close()
     void app.close().then(() => process.exit(0))
   })
 }
