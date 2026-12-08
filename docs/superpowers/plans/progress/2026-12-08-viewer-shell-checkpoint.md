@@ -1,9 +1,9 @@
 Status: DONE
 # 2026-12-08-viewer-shell checkpoint
 
-Wave: 2 — T02, T05, T07a, T07b, T08, T09, T12 (all merged)
-Integration head: 0f567b2
-Remaining: T10, T11
+Wave: 3 — T10 (merged)
+Integration head: 7f5805a
+Remaining: T11
 
 ## Tasks
 | Task | Wave | Branch | State | Review cycles | Merge commit |
@@ -18,6 +18,7 @@ Remaining: T10, T11
 | T08 | 2 | sdd/2026-12-08-viewer-shell/T08 | merged | 1 | 64378d4 |
 | T09 | 2 | sdd/2026-12-08-viewer-shell/T09 | merged | 2 | 00e558e |
 | T12 | 2 | sdd/2026-12-08-viewer-shell/T12 | merged | 1 | 6fa7955 |
+| T10 | 3 | sdd/2026-12-08-viewer-shell/T10 | merged | 1 | 7f5805a |
 
 ## Decisions and deviations
 - W1 T06: common/contract.ts has a type-only `import type http from "node:http"` (App.handle uses http types per interfaces.md); conflicts literally with "no node:* in common/". Later tasks may assume it stays.
@@ -28,6 +29,8 @@ Remaining: T10, T11
 - W2 T07a: 12 behaviours the host tests leave open (unknown id in settings-get/save, order of saved vs restart messages, install failure, second start message, stop during starting, etc.; see T07a-test-author.md "Ambiguities"). T07b chose its own; T10 should not rely on them.
 - W2 T02 stray: its standalone check left a node server on 5199 holding the worktree folder; stopped by the controller.
 
+- W3 T10: main.ts is 552 lines (IPC handlers could split out later); bannerShowing() in main.ts and bannerFor() in chrome.tsx must change together; Ctrl+digit/F5 keys stay active while Settings is open; saved bounds are not checked against current monitors; `values` save not exercised on a real viewer. T10 added `declare global { Window.shell }` in common/ui-api.ts. T10 minors (7) are in T10-review.md.
+
 ## Open issues and escalations
 - T01-T12 minor review findings (T02 2, T05 5, T07a 4, T07b 6, T08 4, T09 2 + re-review) are in the *-review.md files for the final review.
 - T06 minor findings left for final review (see T06-review.md). viewer-shell suite not re-run on merged head: no node_modules until the orchestrator runs npm ci.
@@ -36,3 +39,4 @@ Remaining: T10, T11
 
 ## Knowledge entries
 - stop-standalone-server (W2, from T05; T10 references it)
+- drive-shell-window-by-hand, link-viewer-node-modules (W3, from T10; T11 references both)
