@@ -1,7 +1,7 @@
 # viewer shell: both viewers in one window
 
 Date: 2026-12-08 · Path: architectural (vf-superpowers brainstorming, frontend-design for the
-Settings dialog) · Status: written, awaiting the user's review
+Settings dialog) · Status: approved 2026-12-08
 
 Reference mockup: `2026-12-08-viewer-shell-settings-mockup.html` beside this file. It shows the
 Settings dialog's look and its contents. It is a picture, not product code.
@@ -64,14 +64,19 @@ newer, starts the watchers (and agent tree's listing worker), and returns:
 ```ts
 export const CONTRACT = 1
 
-export async function startApp(): Promise<App>
+export async function startApp(options?: StartOptions): Promise<App>
+
+interface StartOptions {
+  home?: string                // where the settings file lives; os.homedir() when left out (tests pass a temp folder)
+  build?: boolean              // rebuild dist/ when stale; true when left out (tests pass false)
+}
 
 interface App {
   contract: 1
   app: string                  // the name /api/health already reports
   version: string              // package.json's version
   standaloneUrl: string        // where its own server start would listen, e.g. http://127.0.0.1:5183
-  handle(req: http.IncomingMessage, res: http.ServerResponse): void   // every route, /api/health included
+  handle(req: http.IncomingMessage, res: http.ServerResponse): void   // every route, /api/health included; no Host check
   settings: {
     fields(): SettingField[]
     save(values: Record<string, unknown>): Promise<SettingProblem[]>  // [] means saved
@@ -79,7 +84,7 @@ interface App {
   close(): Promise<void>       // stops watchers, workers and open streams
 }
 
-type SettingField = { key: string; label: string; hint?: string } & (
+type SettingField = { key: string; group: string; label: string; hint?: string } & (
   | { kind: 'number'; value: number; unit?: string; min?: number; max?: number }
   | { kind: 'folder'; value: string | null; emptyLabel?: string; emptyHint?: string }
   | { kind: 'folders'; value: string[]; canAdd: boolean }
@@ -90,6 +95,12 @@ type SettingProblem = { key: string; message: string }
 - **Why a handler and not the server itself.** Node fires every `request` event at every
   listener, so two viewers attached to one `http.Server` would both answer every request. The
   server routes, so the app hands back a handler.
+- **Who checks Host and Origin.** Today each viewer answers 403 unless `Host` is
+  `127.0.0.1:<port>` or `localhost:<port>` and `Origin` is absent or one of those, so no other
+  site in the browser can read it. That check needs the address the app is served at, which only
+  the server's owner knows, so it moves out of `handle` to the owner: the viewer's server start
+  wraps `handle` with its existing `hostAllowed(headers, port)`, and the host checks its own
+  addresses (§5).
 - **Why the viewer describes its own settings.** The viewer stays the one owner of its settings
   file and of what a valid value is. The shell draws whatever fields it is given, so a setting a
   viewer adds later appears in the dialog without touching the shell. `save` validates with the
@@ -138,6 +149,7 @@ promise, and a separate process lets the server restart while the window stays o
 
 | Host | answer |
 |---|---|
+| `<id>.localhost:<port>` with an `Origin` that is neither absent nor `http://<id>.localhost:<port>` | 403 |
 | `<id>.localhost:<port>` and the app is ready | `app.handle(req, res)` |
 | `<id>.localhost:<port>`, app not ready | 503, a short page saying it is starting or why it failed |
 | `localhost` or `127.0.0.1` at `/health` | `{ app: 'viewer-shell-host', version, apps: { id: state } }` |
@@ -279,7 +291,8 @@ own typefaces live inside their bundles, so the shell tells them apart by colour
 
 - Shell-owned, at the top: **Show this tab**, and **Folder** with Change… (a folder picker).
   A changed folder or a shown tab takes effect by restarting the host.
-- Viewer-owned, below: the fields from `settings.fields()` (§4), each in its kind's control:
+- Viewer-owned, below: the fields from `settings.fields()` (§4), under one heading per `group`
+  in the order the groups first appear, each in its kind's control:
   a number with its unit; a folder with Change…; a folder list with Remove on each row and Add
   folder… when `canAdd`; a folder that may be empty, drawn as two radio choices with the empty
   label first.
@@ -307,16 +320,16 @@ Each test names the mistake it catches.
     an answer.
   - Unit tests check the `App` boundary check: a missing member or the wrong `contract` names
     what's wrong.
-  - Unit tests check the config merge of `viewers.json` and `settings.json`: bad entries fail
-    loudly, and unknown ids are dropped.
   - One integration test runs the real host on an ephemeral port with three tiny fake app
     folders. One is good, one throws in `startApp`, and one handler throws. It checks requests
     reach the right app by Host header, the failing app reports `failed` without touching the
     others, the throwing handler gets a 500 while the host stays up, and a settings save
     restarts only that app.
   - The fakes are ten-line modules, not mocks.
-- **Shell:** unit tests cover the pure parts. One is which saved URL may be restored. The other
-  is the tab state reducer (host and app messages in, tab states out). The Electron window,
+- **Shell:** unit tests cover the pure parts: the config merge of `viewers.json` and
+  `settings.json` (bad entries fail loudly, unknown ids are dropped; the shell reads both files,
+  so the merge lives there), which saved URL may be restored, and the tab state reducer (host
+  and app messages in, tab states out). The Electron window,
   the dialog's look and the keys are checked by hand against this spec and the mockup.
 - `npm test` in `viewer-shell` runs `tsc --noEmit` before vitest, as the viewers do.
 
