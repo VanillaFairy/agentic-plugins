@@ -14,6 +14,8 @@ size: ~26 turns (5 edit sites, 9 files)
 ## References
 - Read: `../shared/interfaces.md` § Preload API and § App start contract
 - Read: `../knowledge/crlf-edits.md`
+- Read: `../knowledge/drive-shell-window-by-hand.md`
+- Read: `../knowledge/link-viewer-node-modules.md`
 - Note: spec §7 (Settings dialog) in `docs/superpowers/specs/2026-12-08-viewer-shell-design.md`
   is what it does; `docs/superpowers/specs/2026-12-08-viewer-shell-settings-mockup.html` is how it
   looks: its markup, CSS tokens, sizes and copy. Read both whole before writing.
