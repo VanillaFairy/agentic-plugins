@@ -203,15 +203,16 @@ function createViewerViews() {
   for (const { id } of shownViewers()) {
     const v = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } })
     const wc = v.webContents
+    const origin = viewerOrigin(id, config.general.port)   // the origin this view was created for
     wc.on('page-title-updated', (_event, title) => {
       if (title) apply({ type: 'title', id, title })
     })
-    wc.on('did-navigate', (_event, url) => remember(id, url))
+    wc.on('did-navigate', (_event, url) => remember(id, url, origin))
     wc.on('did-navigate-in-page', (_event, url, isMainFrame) => {
-      if (isMainFrame) remember(id, url)
+      if (isMainFrame) remember(id, url, origin)
     })
     wc.on('will-navigate', (details) => {
-      if (isOwnOrigin(details.url, id) || details.url.startsWith('data:')) return
+      if (isOwnOrigin(details.url, origin) || details.url.startsWith('data:')) return
       details.preventDefault()
       openExternal(details.url)
     })
@@ -239,16 +240,16 @@ function openExternal(url: string) {
   }
 }
 
-function isOwnOrigin(url: string, id: string): boolean {
+function isOwnOrigin(url: string, origin: string): boolean {
   try {
-    return new URL(url).origin === viewerOrigin(id, config.general.port)
+    return new URL(url).origin === origin
   } catch {
     return false
   }
 }
 
-function remember(id: string, url: string) {
-  if (!isOwnOrigin(url, id)) return
+function remember(id: string, url: string, origin: string) {
+  if (!isOwnOrigin(url, origin)) return
   lastUrl.set(id, url)
   saveState()
 }
@@ -310,7 +311,7 @@ function syncViewers(before: ShellView) {
     const page = statusFor(tab)
     if (page && shownKey.get(tab.id) !== page.key) {
       shownKey.set(tab.id, page.key)
-      load(v, statusPage(tab.title, page.headline, page.detail))
+      load(v, statusPage(tab.name, page.headline, page.detail))
     }
   }
 }
@@ -329,10 +330,10 @@ function statusFor(tab: Tab): { key: string; headline: string; detail?: string }
     return { key: `down:${status.exitCode}`, headline }
   }
   if (status.status === 'port-taken') return { key: `port-taken:${status.port}`, headline: `Port ${status.port} is in use. Change it in Settings → General.` }
-  if (tab.state === 'failed') return { key: `failed:${tab.error ?? ''}`, headline: `${tab.title} could not start.`, detail: tab.error }
+  if (tab.state === 'failed') return { key: `failed:${tab.error ?? ''}`, headline: `${tab.name} could not start.`, detail: tab.error }
   if (shownKey.get(tab.id) === 'viewer') return undefined
   const what = tab.state === 'installing' ? 'installing its packages' : 'starting'
-  return { key: tab.state, headline: `${tab.title} is ${what}…` }
+  return { key: tab.state, headline: `${tab.name} is ${what}…` }
 }
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -544,7 +545,7 @@ function recreateViewerViews() {
   for (const v of viewerViews.values()) closeView(v)
   viewerViews.clear()
   shownKey.clear()
-  for (const [id, url] of lastUrl) if (!shownViewers().some((v) => v.id === id) || !isOwnOrigin(url, id)) lastUrl.delete(id)
+  for (const [id, url] of lastUrl) if (!shownViewers().some((v) => v.id === id) || !isOwnOrigin(url, viewerOrigin(id, config.general.port))) lastUrl.delete(id)
   view = initialView(shownViewers(), config.general.port, view.front)
   createViewerViews()
   if (settingsView) win.contentView.addChildView(settingsView)   // re-adding puts it back on top

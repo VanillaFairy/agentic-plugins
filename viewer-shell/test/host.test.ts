@@ -257,6 +257,14 @@ describe('the host', () => {
     expect((await get(port, 'throwing.localhost', '/ok')).status).toBe(200)
   })
 
+  test('the page for an app that is not ready reloads itself', LIMIT, async () => {
+    const { host, port } = await startHost()
+    await allSettled(host)
+    const broken = await get(port, 'broken.localhost', '/')
+    expect(broken.status).toBe(503)
+    expect(broken.body).toMatch(/<meta http-equiv="refresh" content="\d+">/)
+  })
+
   test('a folder with no app start fails naming the file', LIMIT, async () => {
     const prep = prepare()
     const emptyDir = join(prep.tmp, 'empty')

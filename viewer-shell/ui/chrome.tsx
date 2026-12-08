@@ -22,7 +22,7 @@ function bannerFor(view: ShellView, front: Tab | undefined, logTail: string): Ba
   if (front?.standalone !== undefined) {
     const id = front.id
     return {
-      text: `${front.title} is also running on its own at ${front.standalone}. Both copies use the same files, so alerts can show twice.`,
+      text: `${front.name} is also running on its own at ${front.standalone}. Both copies use the same files, so alerts can show twice.`,
       button: { label: 'Dismiss', onClick: () => window.shell.dismissStandalone(id) },
     }
   }

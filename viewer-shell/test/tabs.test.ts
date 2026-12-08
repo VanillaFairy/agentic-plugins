@@ -35,6 +35,18 @@ describe('tabs', () => {
     expect(taken.host).toMatchObject({ status: 'port-taken', port: 5181 })
   })
 
+  test('port-taken then host-exit 1 still reads port-taken with that port', () => {
+    let v = step(start(), { type: 'host-spawned', at: 1 })
+    v = step(v, { type: 'port-taken', port: 5180 })
+    v = step(v, { type: 'host-exit', code: 1 })
+    expect(v.host).toMatchObject({ status: 'port-taken', port: 5180 })
+  })
+
+  test('a live page title leaves the configured name alone', () => {
+    const v = step(start(), { type: 'title', id: 'tree', title: 'Agent tree viewer 3.4.0 : fix the parser' })
+    expect(tab(v, 'tree')).toMatchObject({ title: 'Agent tree viewer 3.4.0 : fix the parser', name: 'Agent tree viewer' })
+  })
+
   test('app messages move a tab through its states', () => {
     let v = step(start(), { type: 'app', id: 'tree', state: 'ready', version: '1.2.3' })
     expect(tab(v, 'tree')).toMatchObject({ state: 'ready', version: '1.2.3' })

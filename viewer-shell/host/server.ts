@@ -35,7 +35,7 @@ export function listen(port: number, apps: Apps): Promise<number> {
     const status = apps.states().find((s) => s.id === id)
     const state = status?.state ?? 'not running'
     const why = status?.state === 'failed' && status.error !== undefined ? `<pre>${escapeHtml(status.error)}</pre>` : ''
-    return page(id, `<h1>${escapeHtml(id)} is ${escapeHtml(state)}</h1>${why}<p>This page reloads when ${escapeHtml(id)} is ready.</p>`)
+    return page(id, `<meta http-equiv="refresh" content="2"><h1>${escapeHtml(id)} is ${escapeHtml(state)}</h1>${why}<p>This page reloads when ${escapeHtml(id)} is ready.</p>`)
   }
 
   const notFoundPage = () => {
