@@ -39,8 +39,8 @@ function generalChanges(base: General, d: Draft['general']): Partial<General> | 
   if (d.theme !== base.theme) out.theme = d.theme
   if (d.openAtLogin !== base.openAtLogin) out.openAtLogin = d.openAtLogin
   if (d.reopenPages !== base.reopenPages) out.reopenPages = d.reopenPages
-  const port = numberOrNull(d.port) ?? NaN   // not a number: the main process answers with the problem
-  if (port !== base.port) out.port = port
+  const port = numberOrNull(d.port)   // not a number: null, and the main process answers with the problem
+  if (port !== base.port) out.port = port as number
   return Object.keys(out).length > 0 ? out : undefined
 }
 
@@ -159,7 +159,7 @@ function GeneralSection({ draft, base, now, problems, onChange }: {
   return (
     <>
       <Head title="General" blurb="How the window looks and starts, and the server both viewers run in." />
-      {problems.map((p) => <p class="section-problem" key={p.message}>{p.message}</p>)}
+      {problems.map((p, i) => <p class="section-problem" key={i}>{p.message}</p>)}
       <Group name="Appearance">
         <Row label="Theme" hint="Both viewers follow this. The Agentics viewer's own theme switch still wins inside its tab.">
           <div class="seg" role="group" aria-label="Theme">
@@ -296,13 +296,13 @@ function ViewerSection({ viewer, draft, problems, onChange, onValue }: {
   return (
     <>
       <Head title={viewer.title} status={{ tone: toneOf(viewer), text: stateText(viewer) }} />
-      {forSection.map((p) => <p class="section-problem" key={p.message}>{p.message}</p>)}
+      {forSection.map((p, i) => <p class="section-problem" key={i}>{p.message}</p>)}
       <Group name="Tab">
         <Row labelFor={`${id}-show`} label="Show this tab">
           <Switch id={`${id}-show`} checked={draft.shown} onChange={(shown) => onChange({ shown })} />
         </Row>
         <Row label="Folder" path={draft.dir}>
-          <button type="button" class="btn" onClick={() => pick(null, (dir) => onChange({ dir }))}>Change…</button>
+          <button type="button" class="btn" onClick={() => pick(draft.dir, (dir) => onChange({ dir }))}>Change…</button>
         </Row>
       </Group>
       {fields
