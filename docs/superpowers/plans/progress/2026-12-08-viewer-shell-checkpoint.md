@@ -1,9 +1,9 @@
 Status: DONE
 # 2026-12-08-viewer-shell checkpoint
 
-Wave: 3 — T10 (merged)
-Integration head: 7f5805a
-Remaining: T11
+Wave: 4 — T11 (merged)
+Integration head: 8275dbd
+Remaining: none
 
 ## Tasks
 | Task | Wave | Branch | State | Review cycles | Merge commit |
@@ -19,6 +19,7 @@ Remaining: T11
 | T09 | 2 | sdd/2026-12-08-viewer-shell/T09 | merged | 2 | 00e558e |
 | T12 | 2 | sdd/2026-12-08-viewer-shell/T12 | merged | 1 | 6fa7955 |
 | T10 | 3 | sdd/2026-12-08-viewer-shell/T10 | merged | 1 | 7f5805a |
+| T11 | 4 | sdd/2026-12-08-viewer-shell/T11 | merged | 2 | |
 
 ## Decisions and deviations
 - W1 T06: common/contract.ts has a type-only `import type http from "node:http"` (App.handle uses http types per interfaces.md); conflicts literally with "no node:* in common/". Later tasks may assume it stays.
@@ -30,6 +31,8 @@ Remaining: T11
 - W2 T02 stray: its standalone check left a node server on 5199 holding the worktree folder; stopped by the controller.
 
 - W3 T10: main.ts is 552 lines (IPC handlers could split out later); bannerShowing() in main.ts and bannerFor() in chrome.tsx must change together; Ctrl+digit/F5 keys stay active while Settings is open; saved bounds are not checked against current monitors; `values` save not exercised on a real viewer. T10 added `declare global { Window.shell }` in common/ui-api.ts. T10 minors (7) are in T10-review.md.
+
+- W4 T11: fix round (10 lines, Folder-row picker arg, null port, keys) then re-review ADDRESSED. Dialog hidden/failed/host-down/starting lines, light mode, Add/Remove, successful save and the pixel match vs mockup unchecked; dialog does not refresh snapshot after Restart server; ready viewer with null fields shows the "starting" line (review minor 1); shell rows stay dirty after a partial-failure save by design. T11 minors (5) in T11-review.md. Suite on 8275dbd: 122/122.
 
 ## Open issues and escalations
 - T01-T12 minor review findings (T02 2, T05 5, T07a 4, T07b 6, T08 4, T09 2 + re-review) are in the *-review.md files for the final review.
