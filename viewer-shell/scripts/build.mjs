@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'dist')
-const PAGES = ['chrome']
+const PAGES = ['chrome', 'dialog']
 
 mkdirSync(dist, { recursive: true })
 
