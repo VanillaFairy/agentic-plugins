@@ -15,6 +15,7 @@ size: ~36 turns (10 edit sites, 11 files)
 - Read: `../shared/architecture.md` § Folders and § Module boundaries and § How the shell is built
 - Read: `../shared/interfaces.md` § Shell pure parts and § Shell file and process helpers and § Preload API and § Messages between shell and host
 - Read: `../knowledge/crlf-edits.md`
+- Read: `../knowledge/stop-standalone-server.md`
 - Note: spec §6 (The shell) and §7 Save and Cancel in `docs/superpowers/specs/2026-12-08-viewer-shell-design.md`; the tab strip's look is the top of `docs/superpowers/specs/2026-12-08-viewer-shell-settings-mockup.html`.
 
 ## Dependencies
