@@ -8,7 +8,8 @@ Conventions for changing the viewer.
 that ships bumps it, in the same commit series as the change:
 
 - MAJOR: anything a user or a script already relies on stops working: the config file's fields,
-  the URL parameters, the launch commands or the default port.
+  the URL parameters, the launch commands or the default port, or the app start the viewer shell
+  loads (`server/app-start.ts`: `startApp`, the `App` shape, `CONTRACT`).
 - MINOR: a new feature that leaves all of that working.
 - PATCH: a fix or a visual tweak that adds no feature.
 

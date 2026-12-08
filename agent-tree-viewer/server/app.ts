@@ -1,4 +1,5 @@
-// The viewer's HTTP server: the session list, a live stream per session, and the built page.
+// The viewer's request handler: the session list, a live stream per session, and the built page.
+// It owns no port and checks no Host: whoever serves it decides who may reach it.
 
 import http from 'node:http'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
@@ -33,13 +34,25 @@ export function hostAllowed(headers: http.IncomingHttpHeaders, port: number): bo
   return headers.origin === undefined || ok.map(h => `http://${h}`).includes(headers.origin)
 }
 
+export type Handler = (req: http.IncomingMessage, res: http.ServerResponse) => void
+
+// Wraps a handler with hostAllowed, taking the port from the socket the request came in on.
+export function guarded(handle: Handler): Handler {
+  return (req, res) => {
+    if (!hostAllowed(req.headers, req.socket.localPort ?? 0)) {
+      res.writeHead(403).end()
+      return
+    }
+    handle(req, res)
+  }
+}
+
 // Without its clock, so a snapshot that only aged compares equal to the last one sent.
 const content = (s: SessionSnapshot) => JSON.stringify({ ...s, now: 0 })
 
 type Stream = { watch: SessionWatch; clients: Set<http.ServerResponse>; last: string; timer: NodeJS.Timeout }
 
 export type AppDeps = {
-  port: number
   distDir: string
   listing: Listing
   staleMs: number
@@ -58,7 +71,7 @@ function readPage(dir: string): Map<string, Buffer> {
   return files
 }
 
-export function createApp(deps: AppDeps): { server: http.Server; close: () => Promise<void> } {
+export function createApp(deps: AppDeps): { handle: Handler; close: () => Promise<void> } {
   const streams = new Map<string, Stream>()
   const page = readPage(deps.distDir)
   const { listing } = deps
@@ -155,12 +168,8 @@ export function createApp(deps: AppDeps): { server: http.Server; close: () => Pr
     res.writeHead(200, { 'content-type': MIME[extname(name)] ?? 'application/octet-stream' }).end(body)
   }
 
-  const server = http.createServer(async (req, res) => {
-    if (!hostAllowed(req.headers, deps.port)) {
-      res.writeHead(403).end()
-      return
-    }
-    const url = new URL(req.url ?? '/', `http://127.0.0.1:${deps.port}`)
+  const handle: Handler = async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://internal')
     const stream = /^\/api\/sessions\/([^/]+)\/stream$/.exec(url.pathname)
     const node = /^\/api\/sessions\/([^/]+)\/nodes\/([^/]+)$/.exec(url.pathname)
     const call = /^\/api\/sessions\/([^/]+)\/nodes\/([^/]+)\/calls\/([^/]+)$/.exec(url.pathname)
@@ -184,19 +193,16 @@ export function createApp(deps: AppDeps): { server: http.Server; close: () => Pr
       console.error('agent-tree-viewer: request failed', err)
       if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end(String(err))
     }
-  })
-  server.listen(deps.port, '127.0.0.1')
+  }
 
   return {
-    server,
-    close: () =>
-      new Promise<void>(done => {
-        for (const s of streams.values()) {
-          clearInterval(s.timer)
-          for (const res of s.clients) res.end()
-        }
-        streams.clear()
-        server.close(() => done())
-      }),
+    handle,
+    close: async () => {
+      for (const s of streams.values()) {
+        clearInterval(s.timer)
+        for (const res of s.clients) res.end()
+      }
+      streams.clear()
+    },
   }
 }
