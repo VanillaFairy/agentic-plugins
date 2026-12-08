@@ -88,8 +88,12 @@ describe('HostProcess', () => {
     await waitFor(() => /grandchild \d+/.test(read(logFile)))
     const pid = Number(/grandchild (\d+)/.exec(read(logFile))![1])
     expect(isGone(pid)).toBe(false)
-    await host.stop()
-    await waitFor(() => isGone(pid))
+    try {
+      await host.stop()
+      await waitFor(() => isGone(pid))
+    } finally {
+      if (!isGone(pid)) process.kill(pid, 'SIGKILL') // the grandchild is detached: only the tree kill reaches it
+    }
   })
 
   test('an exit nobody asked for is reported once', async () => {
@@ -108,6 +112,14 @@ describe('HostProcess', () => {
     expect(exits).toEqual([{ code: null, stopped: false }])
     expect(host.running).toBe(false)
     await waitFor(() => read(logFile).includes('no-such-command-for-viewer-shell'))
+  })
+
+  test('stop right after a host that cannot start resolves', async () => {
+    const { host, exits } = make('obedient', { command: 'no-such-command-for-viewer-shell', stopTimeoutMs: 300 })
+    host.start(START)
+    const settled = await Promise.race([host.stop().then(() => 'resolved'), pause(2000).then(() => 'pending')])
+    expect(settled).toBe('resolved')
+    expect(exits).toEqual([{ code: null, stopped: true }])
   })
 
   test('send is dropped when the host is not running', async () => {

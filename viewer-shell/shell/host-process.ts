@@ -14,7 +14,7 @@ export type HostProcessOptions = {
   stopTimeoutMs?: number
 }
 
-type Run = { child: ChildProcess; ended: boolean; stopped: boolean; stopping?: Promise<void> }
+type Run = { child: ChildProcess; ended: boolean; stopped: boolean; done: Promise<void>; stopping?: Promise<void> }
 
 export class HostProcess {
   private readonly options: HostProcessOptions
@@ -32,7 +32,9 @@ export class HostProcess {
     if (this.running) throw new Error('The host is already running')
     const { command, args, cwd, logFile, onMessage, onExit } = this.options
     const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true })
-    const run: Run = { child, ended: false, stopped: false }
+    let markDone = () => {}
+    const done = new Promise<void>((resolve) => { markDone = resolve })
+    const run: Run = { child, ended: false, stopped: false, done }
     this.run = run
 
     const log = createWriteStream(logFile, { flags: 'a' })
@@ -44,6 +46,7 @@ export class HostProcess {
     const finish = (code: number | null) => {
       if (run.ended) return
       run.ended = true
+      markDone() // stop() continues after this tick, so after onExit even if onExit throws
       onExit(code, run.stopped)
     }
     child.on('message', (m) => onMessage(m as HostToShell))
@@ -69,7 +72,7 @@ export class HostProcess {
     run.stopped = true
     run.stopping = new Promise<void>((resolve) => {
       const timer = setTimeout(() => killTree(run.child), this.options.stopTimeoutMs ?? 5000)
-      run.child.once('exit', () => {
+      void run.done.then(() => {
         clearTimeout(timer)
         resolve()
       })

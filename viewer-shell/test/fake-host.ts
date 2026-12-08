@@ -6,7 +6,7 @@ console.log('out line')
 console.error('err line')
 
 if (mode === 'stubborn') {
-  const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+  const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', detached: true })
   console.log(`grandchild ${grandchild.pid}`)
 }
 
