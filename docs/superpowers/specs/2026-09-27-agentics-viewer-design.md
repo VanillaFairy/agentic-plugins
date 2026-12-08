@@ -260,6 +260,10 @@ extensions, so Node can run the server without a build.
   `http://127.0.0.1:5192` in the Browser pane.
 - The page URL carries its state: `?project=<path>&effort=<name>&node=<id>`. A reopened tab lands
   where it was. With no `project`, the page opens the last project from the state file.
+- `server/app-start.ts`'s `startApp()` does all of the above except own a port, and hands back the
+  request handler, the settings the viewer shell shows, and `close`. `serve.ts` is the standalone
+  server start around it. The viewer shell
+  (`docs/superpowers/specs/2026-12-08-viewer-shell-design.md`) calls `startApp()` directly.
 
 ### 6.3 Finding agentics
 
