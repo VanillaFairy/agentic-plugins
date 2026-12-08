@@ -1,9 +1,9 @@
 Status: DONE
 # 2026-12-08-viewer-shell checkpoint
 
-Wave: 1 — T01, T03, T04, T06
-Integration head: fa68a08
-Remaining: T02, T05, T07a, T07b, T08, T09, T10, T11, T12
+Wave: 2 — T02, T05, T07a, T07b, T08, T09, T12 (all merged)
+Integration head: 0f567b2
+Remaining: T10, T11
 
 ## Tasks
 | Task | Wave | Branch | State | Review cycles | Merge commit |
@@ -11,13 +11,28 @@ Remaining: T02, T05, T07a, T07b, T08, T09, T10, T11, T12
 | T03 | 1 | sdd/2026-12-08-viewer-shell/T03 | merged | 2 | fa68a08 |
 | T04 | 1 | sdd/2026-12-08-viewer-shell/T04 | merged | 1 | 136cca6 |
 | T06 | 1 | sdd/2026-12-08-viewer-shell/T06 | merged | 1 | 6fe6b4a |
+| T02 | 2 | sdd/2026-12-08-viewer-shell/T02 | merged | 1 | b76e77f |
+| T05 | 2 | sdd/2026-12-08-viewer-shell/T05 | merged | 1 | 78938de |
+| T07a | 2 | sdd/2026-12-08-viewer-shell/T07a | merged | 1 | e6e4b80 |
+| T07b | 2 | sdd/2026-12-08-viewer-shell/T07b | merged | 1 | 0f567b2 |
+| T08 | 2 | sdd/2026-12-08-viewer-shell/T08 | merged | 1 | 64378d4 |
+| T09 | 2 | sdd/2026-12-08-viewer-shell/T09 | merged | 2 | 00e558e |
+| T12 | 2 | sdd/2026-12-08-viewer-shell/T12 | merged | 1 | 6fa7955 |
 
 ## Decisions and deviations
 - W1 T06: common/contract.ts has a type-only `import type http from "node:http"` (App.handle uses http types per interfaces.md); conflicts literally with "no node:* in common/". Later tasks may assume it stays.
 
+- W2 T07b: host `closeAll()` has no timeout and skips apps still inside `startApp()` on stop; T10 relies on T09's stop-then-kill fallback in the shell. `install()` uses `spawn('npm', [...], {shell:true})`, which makes Node 26 log a one-time DEP0190 warning into the host log (cosmetic).
+- W2 T05: `startApp` locates the agentics plugin from the state read at start, so a saved `agentics_path` applies only when the host restarts the app (T07b's save does restart it). Save after `close()` returns `[]` and writes nothing.
+- W2 T08: `dismiss-standalone` on a tab with no warning keeps an earlier dismissal; config rejects a non-object `general`/`viewers`/`viewers.<id>`, and drops overrides for ids viewers.json lacks without validation.
+- W2 T07a: 12 behaviours the host tests leave open (unknown id in settings-get/save, order of saved vs restart messages, install failure, second start message, stop during starting, etc.; see T07a-test-author.md "Ambiguities"). T07b chose its own; T10 should not rely on them.
+- W2 T02 stray: its standalone check left a node server on 5199 holding the worktree folder; stopped by the controller.
+
 ## Open issues and escalations
+- T01-T12 minor review findings (T02 2, T05 5, T07a 4, T07b 6, T08 4, T09 2 + re-review) are in the *-review.md files for the final review.
 - T06 minor findings left for final review (see T06-review.md). viewer-shell suite not re-run on merged head: no node_modules until the orchestrator runs npm ci.
 
 ## Pending questions
 
 ## Knowledge entries
+- stop-standalone-server (W2, from T05; T10 references it)
