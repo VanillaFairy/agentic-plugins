@@ -19,7 +19,7 @@ Remaining: none
 | T09 | 2 | sdd/2026-12-08-viewer-shell/T09 | merged | 2 | 00e558e |
 | T12 | 2 | sdd/2026-12-08-viewer-shell/T12 | merged | 1 | 6fa7955 |
 | T10 | 3 | sdd/2026-12-08-viewer-shell/T10 | merged | 1 | 7f5805a |
-| T11 | 4 | sdd/2026-12-08-viewer-shell/T11 | merged | 2 | |
+| T11 | 4 | sdd/2026-12-08-viewer-shell/T11 | merged | 2 | 8275dbd |
 
 ## Decisions and deviations
 - W1 T06: common/contract.ts has a type-only `import type http from "node:http"` (App.handle uses http types per interfaces.md); conflicts literally with "no node:* in common/". Later tasks may assume it stays.
