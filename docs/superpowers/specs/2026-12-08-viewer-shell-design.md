@@ -250,8 +250,9 @@ behind. `npm run shortcut` creates Start-menu and desktop shortcuts to the same 
 user can pin to the taskbar.
 
 **Icon.** `viewer-shell/assets/icon.png` (1024 px, transparent) and `icon.ico` (16, 24, 32, 48,
-256 px), drawn with the OpenAI Images API from the candidate the user picks. The window,
-taskbar and both shortcuts use it.
+256 px), made from the chosen design: [2026-12-08-viewer-shell-icon.png](2026-12-08-viewer-shell-icon.png),
+a grey root node over two lamps in the viewers' amber and green, on a dark tile. It is used as
+drawn; the `.ico` sizes are scaled down from it. The window, taskbar and both shortcuts use it.
 
 ## 7. Settings dialog
 
