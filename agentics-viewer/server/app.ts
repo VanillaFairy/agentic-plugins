@@ -15,7 +15,6 @@ import { createDiscovery, latestEffort, recentProjects } from './projects.ts'
 import { diffAlerts } from './alerts.ts'
 
 export interface AppDeps {
-  port: number
   stateFile: string
   distDir: string
   clock: Clock
@@ -49,6 +48,18 @@ export function hostAllowed(headers: http.IncomingHttpHeaders, port: number): bo
   const origin = headers.origin
   if (origin !== undefined && origin !== `http://127.0.0.1:${port}` && origin !== `http://localhost:${port}`) return false
   return true
+}
+
+export type Handler = (req: http.IncomingMessage, res: http.ServerResponse) => void
+
+export function guarded(handle: Handler): Handler {
+  return (req, res) => {
+    if (!hostAllowed(req.headers, req.socket.localPort ?? 0)) {
+      res.writeHead(403).end()
+      return
+    }
+    handle(req, res)
+  }
 }
 
 function isProblem(x: AgenticsLocation | Problem): x is Problem {
@@ -89,7 +100,7 @@ function mimeFor(path: string): string {
   return dot === -1 ? 'application/octet-stream' : (MIME[path.slice(dot)] ?? 'application/octet-stream')
 }
 
-export function createApp(deps: AppDeps): { server: http.Server; close(): Promise<void> } {
+export function createApp(deps: AppDeps): { handle: Handler; close(): Promise<void> } {
   const heartbeatMs = deps.heartbeatMs ?? 15000
   const discovery = createDiscovery(deps.clock)
 
@@ -305,13 +316,8 @@ export function createApp(deps: AppDeps): { server: http.Server; close(): Promis
     res.end(body)
   }
 
-  let boundPort = deps.port
-  const server = http.createServer((req, res) => {
+  const handle: Handler = (req, res) => {
     const url = new URL(req.url ?? '/', 'http://internal')
-    if (!hostAllowed(req.headers, boundPort)) {
-      res.writeHead(403).end()
-      return
-    }
     if (req.method === 'GET' && url.pathname === '/api/health') {
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ app: 'agentics-viewer', version: PACKAGE_VERSION }))
@@ -340,13 +346,7 @@ export function createApp(deps: AppDeps): { server: http.Server; close(): Promis
       return
     }
     res.writeHead(404).end()
-  })
-
-  server.on('listening', () => {
-    const addr = server.address()
-    if (addr !== null && typeof addr === 'object') boundPort = addr.port
-  })
-  server.listen(deps.port, '127.0.0.1')
+  }
 
   let heartbeatTimer: TimerHandle | null = null
   function scheduleHeartbeat(): void {
@@ -358,7 +358,7 @@ export function createApp(deps: AppDeps): { server: http.Server; close(): Promis
   scheduleHeartbeat()
 
   return {
-    server,
+    handle,
     close(): Promise<void> {
       if (heartbeatTimer !== null) deps.clock.clearTimeout(heartbeatTimer)
       for (const conn of [...allStreams]) conn.res.end()
@@ -367,7 +367,7 @@ export function createApp(deps: AppDeps): { server: http.Server; close(): Promis
         for (const es of keyState.efforts.values()) es.scheduler.dispose()
       }
       keys.clear()
-      return new Promise((resolve) => server.close(() => resolve()))
+      return Promise.resolve()
     },
   }
 }
