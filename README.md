@@ -31,6 +31,9 @@ plugin and isn't listed in the marketplace. See its README.
 session on this machine, the agent-tree plugin's view in a browser tab. It isn't a plugin
 either. See its README.
 
+`viewer-shell/` is a desktop window that shows both viewers as tabs and runs the one server they
+need; start it with `viewer-shell\start.bat`.
+
 ## Install
 
 ```
