@@ -11,6 +11,8 @@ import { listen } from './server.ts'
 
 const STANDALONE_PROBE_MS = 1000
 const VERSION_POLL_MS = 1000
+// The shell passes --prebuilt from a release: the viewers' pages are built, their sources absent.
+const PREBUILT = process.argv.includes('--prebuilt')
 
 let apps: Apps | undefined
 let closing = false
@@ -83,7 +85,7 @@ async function start(port: number, specs: AppSpec[]) {
   const running = createApps(specs, (update) => {
     send({ type: 'app', ...update })
     if (update.state === 'ready') void probeStandalone(update.id)
-  })
+  }, PREBUILT)
   apps = running
   let boundPort: number
   try {

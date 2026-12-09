@@ -10,7 +10,7 @@ const closedFile = join(import.meta.dirname, '..', 'closed')
 let starts = 0
 let hits = 0
 
-export async function startApp() {
+export async function startApp(options: { build?: boolean } = {}) {
   starts++
   const closedAtStart = existsSync(closedFile) // true only when a close() ran before this start
   return {
@@ -21,7 +21,7 @@ export async function startApp() {
     handle(req: http.IncomingMessage, res: http.ServerResponse) {
       hits++
       res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ app: 'good', path: req.url, starts, hits, closedAtStart }))
+      res.end(JSON.stringify({ app: 'good', path: req.url, starts, hits, closedAtStart, build: options.build ?? null }))
     },
     settings: {
       fields() {

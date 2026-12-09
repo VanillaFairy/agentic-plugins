@@ -13,7 +13,7 @@ function bannerFor(view: ShellView, front: Tab | undefined, logTail: string): Ba
   const { host } = view
   if (host.status === 'down') {
     const start = { label: 'Start again', onClick: () => window.shell.startHostAgain() }
-    if (host.exitCode === null) return { text: 'The server could not start. The viewer shell needs Node 26 or later on PATH.', button: start }
+    if (host.exitCode === null) return { text: 'The server could not start. Agent Viewers needs Node 26 or later on PATH.', button: start }
     return { text: `The server stopped (exit code ${host.exitCode}).`, log: logTail, button: start }
   }
   if (host.status === 'port-taken') {
@@ -50,7 +50,7 @@ function App({ state }: { state: ChromeState }) {
     return (
       <main class="config-error">
         <p class="error-text">{logTail}</p>
-        <p>Fix the file and start the viewer shell again.</p>
+        <p>Fix the file and start Agent Viewers again.</p>
       </main>
     )
   }

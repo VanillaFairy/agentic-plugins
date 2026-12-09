@@ -441,7 +441,7 @@ function App() {
   return (
     <Frame
       entries={entries} selected={section} onSelect={setSection}
-      about={<>Viewer shell {base.shellVersion}<br />Node {base.nodeVersion}</>}
+      about={<>Agent Viewers {base.shellVersion}<br />Node {base.nodeVersion}</>}
       note={footerNote(count)} canSave={count > 0 && !saving} onSave={save}
     >
       {viewer ? (

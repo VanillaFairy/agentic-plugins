@@ -38,10 +38,10 @@ class Host {
   private channelClosed = false
   private watchers = new Set<() => void>()
 
-  constructor(env: Record<string, string>) {
+  constructor(env: Record<string, string>, args: string[]) {
     const base: Record<string, string | undefined> = { ...process.env }
     delete base.FAKE_STANDALONE_URL
-    this.child = spawn(process.execPath, [HOST_MAIN], {
+    this.child = spawn(process.execPath, [HOST_MAIN, ...args], {
       cwd: VIEWER_SHELL,
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
@@ -115,8 +115,8 @@ afterEach(async () => {
   for (const c of todo) await c()
 })
 
-function spawnHost(env: Record<string, string> = {}): Host {
-  const host = new Host(env)
+function spawnHost(env: Record<string, string> = {}, args: string[] = []): Host {
+  const host = new Host(env, args)
   cleanups.push(async () => {
     if (host.hasExited) return
     host.child.kill()
@@ -141,8 +141,8 @@ function prepare(withoutModules: string[] = []): Prepared {
 
 type Launched = Prepared & { host: Host; port: number }
 
-async function launch(prep: Prepared, opts: { env?: Record<string, string>; extraApps?: AppSpec[] } = {}): Promise<Launched> {
-  const host = spawnHost(opts.env)
+async function launch(prep: Prepared, opts: { env?: Record<string, string>; extraApps?: AppSpec[]; args?: string[] } = {}): Promise<Launched> {
+  const host = spawnHost(opts.env, opts.args)
   const apps: AppSpec[] = [...FIXTURE_IDS.map((id) => ({ id, dir: prep.dir(id) })), ...(opts.extraApps ?? [])]
   host.send({ type: 'start', port: 0, apps })
   const listening = await host.next('{ type: listening }', guard('listening'))
@@ -517,5 +517,18 @@ describe('the host', () => {
     expect(host.appMessages('broken').some((m) => m.state === 'installing')).toBe(false)
     expect(host.messages.indexOf(host.messages.find(appIs('throwing', 'ready'))!))
       .toBeLessThan(host.messages.indexOf(host.messages.find(appIs('good', 'ready'))!))
+  })
+
+  test('with --prebuilt, an app with no node_modules starts without installing or building', LIMIT, async () => {
+    const { host, port } = await launch(prepare(['good']), { args: ['--prebuilt'] })
+    await host.next('good ready', appIs('good', 'ready'))
+    expect(host.appMessages('good').some((m) => m.state === 'installing')).toBe(false)
+    expect((await get(port, 'good.localhost')).json().build).toBe(false)
+  })
+
+  test('without --prebuilt, an app start is free to build', LIMIT, async () => {
+    const { host, port } = await startHost()
+    await host.next('good ready', appIs('good', 'ready'))
+    expect((await get(port, 'good.localhost')).json().build).toBe(null)
   })
 })

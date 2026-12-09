@@ -18,6 +18,7 @@ import { initialView, reduce } from './tabs.ts'
 import type { ShellEvent, ShellView, Tab } from './tabs.ts'
 
 const APP_ID = 'vanillafairy.viewer-shell'
+const APP_NAME = 'Agent Viewers'
 const MIN_NODE_MAJOR = 26
 const STRIP_HEIGHT = 38
 const BANNER_HEIGHT = 72
@@ -28,6 +29,7 @@ const SAVE_REPLY_MS = 10000
 type SavedState = { bounds?: Rectangle; front?: string; urls?: Record<string, string> }
 
 let shellDir: string
+let nodeCommand: string   // the release's own node.exe, or whatever node is on PATH in development
 let dataDir: string
 let logFile: string
 let viewersText: string
@@ -58,13 +60,14 @@ if (!app.requestSingleInstanceLock()) {
     win.focus()
   })
   app.whenReady().then(main).catch((err: unknown) => {
-    dialog.showErrorBox('The viewer shell could not start', String(err))
+    dialog.showErrorBox(`${APP_NAME} could not start`, String(err))
     app.quit()
   })
 }
 
 function main() {
   shellDir = app.getAppPath()
+  nodeCommand = app.isPackaged ? join(shellDir, 'node', 'node.exe') : 'node'
   dataDir = app.getPath('userData')
   logFile = rotateLog(join(dataDir, 'logs'))
   Menu.setApplicationMenu(null)
@@ -73,8 +76,8 @@ function main() {
   const merged = mergeConfig(viewersText, readText(join(dataDir, 'settings.json')), shellDir)
   state = readState(join(dataDir, 'state.json'))
   host = new HostProcess({
-    command: 'node',
-    args: [join(shellDir, 'host', 'main.ts')],
+    command: nodeCommand,
+    args: [join(shellDir, 'host', 'main.ts'), ...(app.isPackaged ? ['--prebuilt'] : [])],
     cwd: shellDir,
     logFile,
     onMessage: onHostMessage,
@@ -148,12 +151,12 @@ const shownViewers = () => config.viewers.filter((v) => v.shown)
 
 function applyGeneral(general: General) {
   nativeTheme.themeSource = general.theme
-  app.setLoginItemSettings({ openAtLogin: general.openAtLogin, path: process.execPath, args: [shellDir] })
+  app.setLoginItemSettings({ openAtLogin: general.openAtLogin, path: process.execPath, args: app.isPackaged ? [] : [shellDir] })
 }
 
 function readNodeVersion(): string | undefined {
   try {
-    return execFileSync('node', ['--version'], { encoding: 'utf8', windowsHide: true, timeout: 5000 }).trim()
+    return execFileSync(nodeCommand, ['--version'], { encoding: 'utf8', windowsHide: true, timeout: 5000 }).trim()
   } catch {
     return undefined
   }
@@ -169,7 +172,7 @@ function nodeIsNewEnough(): boolean {
 function createWindow() {
   win = new BaseWindow({
     ...(state.bounds ?? DEFAULT_SIZE),
-    title: 'Viewer shell',
+    title: APP_NAME,
     icon: join(shellDir, 'assets', 'icon.ico'),
   })
   chrome = createPageView('chrome.html')
@@ -279,7 +282,7 @@ function pushChrome() {
 }
 
 function render() {
-  win.setTitle(frontTab()?.title ?? 'Viewer shell')
+  win.setTitle(frontTab()?.title ?? APP_NAME)
   layout()
   pushChrome()
 }
@@ -326,7 +329,7 @@ function load(v: WebContentsView, url: string) {
 function statusFor(tab: Tab): { key: string; headline: string; detail?: string } | undefined {
   const { host: status } = view
   if (status.status === 'down') {
-    const headline = status.exitCode === null ? 'The server could not start. The viewer shell needs Node 26 or later on PATH.' : `The server stopped (exit code ${status.exitCode}).`
+    const headline = status.exitCode === null ? 'The server could not start. Agent Viewers needs Node 26 or later on PATH.' : `The server stopped (exit code ${status.exitCode}).`
     return { key: `down:${status.exitCode}`, headline }
   }
   if (status.status === 'port-taken') return { key: `port-taken:${status.port}`, headline: `Port ${status.port} is in use. Change it in Settings → General.` }

@@ -53,7 +53,9 @@ async function closeApp(id: string, app: App): Promise<void> {
   }
 }
 
-export function createApps(specs: AppSpec[], onUpdate: (update: AppUpdate) => void): Apps {
+// prebuilt: the viewers come from a release, with their pages built and nothing to install, and
+// neither npm nor their sources at hand. Skip the install and tell each app start not to build.
+export function createApps(specs: AppSpec[], onUpdate: (update: AppUpdate) => void, prebuilt = false): Apps {
   const slots: Slot[] = specs.map((spec) => ({ spec, file: join(spec.dir, 'server', 'app-start.ts'), state: 'starting' }))
 
   function update(slot: Slot, state: AppStateName, result: { app?: App; error?: string } = {}) {
@@ -75,7 +77,7 @@ export function createApps(specs: AppSpec[], onUpdate: (update: AppUpdate) => vo
 
   // The state is already 'starting'. Throws when the app can't start or isn't an app.
   async function launch(slot: Slot, startApp: AppModule['startApp']) {
-    const checked = checkApp(await startApp(), slot.file)
+    const checked = checkApp(await startApp(prebuilt ? { build: false } : {}), slot.file)
     if (!checked.ok) throw new Error(checked.error)
     update(slot, 'ready', { app: checked.app })
   }
@@ -83,7 +85,7 @@ export function createApps(specs: AppSpec[], onUpdate: (update: AppUpdate) => vo
   async function run(slot: Slot) {
     const { dir } = slot.spec
     try {
-      if (!existsSync(join(dir, 'node_modules'))) {
+      if (!prebuilt && !existsSync(join(dir, 'node_modules'))) {
         update(slot, 'installing')
         await install(dir)
       }
