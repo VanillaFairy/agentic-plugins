@@ -8,6 +8,7 @@ import type { DepRoute, Placed } from './layout.ts'
 import { attachZoom } from './zoom.ts'
 import type { ZoomControl } from './zoom.ts'
 import { sysFont, textWidth, wrapLines } from './wrap-text.ts'
+import { roleIcon } from './role-icon.ts'
 import { Hourglass } from './Hourglass.tsx'
 import './board.css'
 
@@ -285,6 +286,7 @@ export function Board(props: {
 
     const { title: titleLines, statusW, factsTop, facts: factLines } = texts.get(id)!
     const titleTop = TITLE_TOP
+    const roleBadge = roleIcon(view.node.live?.role)
     const waitsOn = view.blockedBy.length
     const badgeW = badgeWidth(waitsOn)
     const badgeX = BLOCK.w - BADGE_INSET - badgeW
@@ -324,6 +326,11 @@ export function Board(props: {
               {view.status}
             </text>
           </g>
+        )}
+        {view.status !== '' && roleBadge !== undefined && (
+          <image class="role" href={roleBadge} x={SUBTITLE_LEFT + statusW + 5} y={STATUS_TOP + 1} width={16} height={16}>
+            <title>{view.node.live!.role}</title>
+          </image>
         )}
         {factLines.length > 0 && (
           <text class="s" x={SUBTITLE_LEFT} y={factsTop}>

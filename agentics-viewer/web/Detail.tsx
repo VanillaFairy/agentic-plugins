@@ -4,8 +4,20 @@ import type { BoardModel, NodeView } from './model.ts'
 import { kindWord, returnLabel, returnInWords, ago, vscodeLink, needsYou, stopWord, withSession, claudePrompt, claudeCodeLink, projectPath, cardFacts, nodeSpend, spendView, liveLine, writes } from './model.ts'
 import { inlineMarkdown } from './markdown.ts'
 import { Spend } from './Spend.tsx'
+import { roleIcon } from './role-icon.ts'
 import type { Approval, Snapshot, SnapshotNode } from '../shared/snapshot.ts'
 import './detail.css'
+
+// Who the running call is: its role's badge, when it has one, and its name.
+function LiveRole({ role }: { role: string }) {
+  const badge = roleIcon(role)
+  return (
+    <span class="live-role">
+      {badge !== undefined && <img class="role" src={badge} alt="" />}
+      {role}:{' '}
+    </span>
+  )
+}
 
 function approvalWord(a: Approval): string {
   switch (a) {
@@ -217,7 +229,7 @@ export function Detail(props: {
       )}
 
       {activeLine !== null && <p class="d-sub">{activeLine}</p>}
-      {node.live !== null && <p class="d-sub">{liveLine(node.live, now)}</p>}
+      {node.live !== null && <p class="d-sub">{node.live.role !== undefined && <LiveRole role={node.live.role} />}{liveLine(node.live, now)}</p>}
       {approvalParts.length > 0 && <p class="d-sub">{approvalParts.join(', ')}</p>}
 
       {prompt !== null && facts.length > 0 && (

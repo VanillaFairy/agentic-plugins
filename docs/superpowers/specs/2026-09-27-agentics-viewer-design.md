@@ -185,8 +185,9 @@ Spend = {
   count, the last subject and the last committer date (ISO). It is null when either branch is
   missing. Commit times are the only timestamps in the payload, since agentics orders by `seq`.
 - **`live`** is the running call on a node, from the file agentics' runner rewrites while the call
-  runs: its dispatch, its turns so far, its latest tool call's name and target, and when that call
-  was made. Null when nothing runs. It is a view: agentics derives nothing from it.
+  runs: its dispatch, the role it was dispatched as (absent from agentics before 7.22.0), its turns
+  so far, its latest tool call's name and target, and when that call was made. Null when nothing
+  runs. It is a view: agentics derives nothing from it.
 - **`files.spec`** is the folder's own `DESIGN.md` for a folder node, with a null line. For a task
   it is the parent folder's `DESIGN.md` at the task entry's line from `parseSpec`.
 - **`files.returns`** lists the node's stored returns that exist, one per dispatch, oldest first.
@@ -638,6 +639,10 @@ was), and the Open project button (the only filled button). Mode and spend hide 
   "ago" is computed on the page from `last_at` and refreshes every 30 s.
 - For a task with a running call, a line "Running `<tool> <target>`, `<n>` turns, last `<ago>`". The
   board block adds "`n` turns" to an active task's facts.
+- A running call's role shows as its badge (`web/role-icons/<role>.png`, one per agentics role):
+  before its name on the Detail line above, beside the status pill on the board block, and inside
+  the status badge in the outline. A role with no badge file shows its name alone in Detail and
+  nothing on the board or outline.
 - On every unfinished node, its card (`cardFacts`), one labelled line per fact that exists:
   "Next" (the action a relaunch would take and why), "Behind" (the commits of its folder's branch
   its own lacks, when there are any), "Last report" (the lead of its latest return that carries

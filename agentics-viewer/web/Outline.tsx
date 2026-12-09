@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks'
 import type { BoardModel } from './model.ts'
 import { visibleRows, moveSelection } from './model.ts'
 import { Hourglass } from './Hourglass.tsx'
+import { roleIcon } from './role-icon.ts'
 
 export function Outline(props: {
   model: BoardModel
@@ -82,6 +83,7 @@ export function Outline(props: {
           const isCollapsed = collapsed.has(id)
           const isSelected = props.selected === id
           const isBlocked = view.blockedBy.length > 0
+          const badge = roleIcon(view.node.live?.role)
           const blockedTitle = isBlocked
             ? `, waits on ${view.blockedBy.map((d) => props.model.nodes.get(d)?.name ?? d).join(', ')}`
             : ''
@@ -113,7 +115,10 @@ export function Outline(props: {
                 {view.name}
               </span>
               {view.status !== '' ? (
-                <span class={`st badge t-${view.lamp}`}>{view.status}</span>
+                <span class={`st badge t-${view.lamp}`}>
+                  {badge !== undefined && <img class="role" src={badge} alt="" title={view.node.live!.role} />}
+                  {view.status}
+                </span>
               ) : (
                 <span class="st facts">{view.facts.join(', ')}</span>
               )}

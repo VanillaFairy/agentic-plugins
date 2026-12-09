@@ -31,6 +31,7 @@ export interface NodeCard {
 // agentics derives nothing from it.
 export interface LiveActivity {
   dispatch: string
+  role?: string                            // the role it was dispatched as; absent from agentics before 7.22.0
   turns: number
   tool: { name: string; target: string }   // the latest tool call
   at: string                               // when that call was made, ISO

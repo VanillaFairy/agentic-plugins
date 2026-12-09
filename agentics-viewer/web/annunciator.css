@@ -139,6 +139,12 @@
   font-weight: 600;
   white-space: nowrap;
 }
+.badge img.role {
+  width: 14px;
+  height: 14px;
+  margin: 0 4px 0 -2px;
+  vertical-align: -2px;
+}
 .row.done .nm {
   color: var(--ink-2);
 }
