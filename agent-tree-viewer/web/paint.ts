@@ -4,6 +4,7 @@
 import type { AgentNode, AgentStatus, DispatchedNode, GroupNode, RunNode, SessionSnapshot } from '../shared/model.ts'
 import { DECK_STEP, FOLD_R, NODE_H, NODE_W, ROOT, STATUS_WORD, current, elapsed, foldCentre, slot } from './layout.ts'
 import type { Deck, Placed } from './layout.ts'
+import { roleImage } from './role-icon.ts'
 
 export type Palette = {
   card: string
@@ -57,6 +58,7 @@ const RUN_RADIUS = 3
 const DISPATCHED_EDGE = [6, 4]
 const RUN_WIRE = [2, 4]
 const INSET = 16
+const BADGE = 16
 // The status tick a deck card keeps in its strip.
 const DECK_TICK = 4
 const DECK_TICK_W = 22
@@ -208,17 +210,20 @@ function agentCard(f: Frame, p: Placed, n: AgentNode, x: number, y: number): voi
   }
 }
 
-// A dispatched session's role in the run's colour after a prompt mark, then its model and tools;
-// the model gives way first, then the role.
+// A dispatched session's role in the run's colour after its badge, or a prompt mark for a role
+// without one, then its model and tools; the model gives way first, then the role.
 function roleLine(f: Frame, n: DispatchedNode, tools: string, x: number, y: number, max: number): void {
   const { ctx, palette } = f
   ctx.font = FONT.meta
   const toolsW = ctx.measureText(tools).width
+  const badge = roleImage(n.role)
+  const from = badge ? x + BADGE + 5 : x
+  if (badge) ctx.drawImage(badge, x, y - BADGE + 3, BADGE, BADGE)
   ctx.font = FONT.role
   ctx.fillStyle = palette.headless
-  const role = fit(ctx, `› ${n.role || 'agent'}`, Math.max(20, max - toolsW - 12))
-  ctx.fillText(role, x, y)
-  const at = x + ctx.measureText(role).width + 8
+  const role = fit(ctx, badge ? n.role : `› ${n.role || 'agent'}`, Math.max(20, max - toolsW - 12 - (from - x)))
+  ctx.fillText(role, from, y)
+  const at = from + ctx.measureText(role).width + 8
   ctx.font = FONT.meta
   ctx.fillStyle = palette.muted
   pair(ctx, n.model, tools, at, y, Math.max(0, x + max - at))

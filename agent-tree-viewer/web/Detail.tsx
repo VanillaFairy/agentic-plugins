@@ -5,6 +5,7 @@ import { sessionsUnder } from '../shared/tree.ts'
 import { Elapsed } from './clock.tsx'
 import { ROOT, STATUS_WORD } from './layout.ts'
 import { markdownHtml } from './markdown.ts'
+import { roleIcon } from './role-icon.ts'
 import { Stream, latestInView } from './Stream.tsx'
 import { clockTime } from './time.ts'
 import { UsageList, dollars, modelName, totalCost } from './Usage.tsx'
@@ -61,6 +62,11 @@ function AgentLink({ agent, onPick }: { agent: AgentNode; onPick: (id: string) =
   )
 }
 
+function roleBadge(role: string) {
+  const src = roleIcon(role)
+  return src === undefined ? undefined : <img class="role-badge" src={src} alt="" />
+}
+
 // What a run dispatched, in the order it did: each session's work, role, model and how it stands.
 function RunSessions({ sessions, skew, onPick }: { sessions: readonly AgentNode[]; skew: number; onPick: (id: string) => void }) {
   if (sessions.length === 0) return <p class="quiet-inline">The run has dispatched no sessions yet.</p>
@@ -73,7 +79,7 @@ function RunSessions({ sessions, skew, onPick }: { sessions: readonly AgentNode[
               <span class="status-dot" />
               <span class="run-session-work">{s.description}</span>
               <span class="run-session-time">{s.status === 'running' ? <Elapsed from={s.startedAt} skew={skew} /> : STATUS_WORD[s.status]}</span>
-              <span class="run-session-role">› {s.role || 'agent'}</span>
+              <span class="run-session-role">{roleBadge(s.role) ?? '› '}{s.role || 'agent'}</span>
               <span class="run-session-model">{[s.model, s.effort].filter(Boolean).join(' ')}</span>
             </button>
           </li>
@@ -282,7 +288,7 @@ function Summary({ snap, agent, detail, spawned, skew, onPick }: SummaryProps) {
           <>
             <div class="fact">
               <dt>Role</dt>
-              <dd>{agent.role || 'agent'}</dd>
+              <dd>{roleBadge(agent.role)}{agent.role || 'agent'}</dd>
             </div>
             <div class="fact">
               <dt>Model</dt>

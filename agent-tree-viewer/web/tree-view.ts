@@ -18,6 +18,7 @@ import type { Layout, Placed } from './layout.ts'
 import { loadFolds, saveFolds } from './folds.ts'
 import { forgetMeasurements, paint, readPalette } from './paint.ts'
 import type { Palette } from './paint.ts'
+import { whenLoaded } from './role-icon.ts'
 
 const SCALE_EXTENT: [number, number] = [0.12, 3]
 const FIT_MARGIN = 28
@@ -86,6 +87,7 @@ export class TreeView {
     this.ctx = ctx
     this.events = events
     this.palette = readPalette(document.documentElement)
+    void whenLoaded.then(() => this.request())
 
     this.behavior = zoom<HTMLCanvasElement, unknown>()
       .scaleExtent(SCALE_EXTENT)

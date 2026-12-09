@@ -1612,6 +1612,13 @@ li + li > .run-session {
   font-variant-numeric: tabular-nums;
 }
 
+.role-badge {
+  width: 16px;
+  height: 16px;
+  margin-right: 5px;
+  vertical-align: -3px;
+}
+
 .run-session-role {
   grid-area: role;
   color: var(--headless);
