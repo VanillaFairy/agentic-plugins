@@ -6,20 +6,22 @@ import type { Clock, TimerHandle } from './clock.ts'
 import type { SchedulerOptions, Scheduler } from './watch.ts'
 import { createScheduler, watchStore } from './watch.ts'
 import type { AgenticsLocation, RunResult } from './agentics.ts'
-import { runList, runSnapshot } from './agentics.ts'
+import { isAgenticsFolder, runList, runSnapshot } from './agentics.ts'
 import type { EffortsList, Problem, Snapshot } from '../shared/snapshot.ts'
 import type { FolderPick } from './windows.ts'
 import type { ViewerState } from './state.ts'
 import { addRecent, projectKey, readState, writeState } from './state.ts'
 import { createDiscovery, latestEffort, recentProjects } from './projects.ts'
 import { diffAlerts } from './alerts.ts'
+import type { FolderChecks, SettingField, SettingProblem } from './settings.ts'
+import { applySettings, settingFields } from './settings.ts'
 
 export interface AppDeps {
-  port: number
   stateFile: string
   distDir: string
   clock: Clock
   locate: () => AgenticsLocation | Problem
+  installedAgentics?: () => string | null
   toast: (title: string, body: string) => Promise<void>
   pickFolder: () => Promise<FolderPick>
   log: (m: string) => void
@@ -49,6 +51,18 @@ export function hostAllowed(headers: http.IncomingHttpHeaders, port: number): bo
   const origin = headers.origin
   if (origin !== undefined && origin !== `http://127.0.0.1:${port}` && origin !== `http://localhost:${port}`) return false
   return true
+}
+
+export type Handler = (req: http.IncomingMessage, res: http.ServerResponse) => void
+
+export function guarded(handle: Handler): Handler {
+  return (req, res) => {
+    if (!hostAllowed(req.headers, req.socket.localPort ?? 0)) {
+      res.writeHead(403).end()
+      return
+    }
+    handle(req, res)
+  }
 }
 
 function isProblem(x: AgenticsLocation | Problem): x is Problem {
@@ -89,7 +103,12 @@ function mimeFor(path: string): string {
   return dot === -1 ? 'application/octet-stream' : (MIME[path.slice(dot)] ?? 'application/octet-stream')
 }
 
-export function createApp(deps: AppDeps): { server: http.Server; close(): Promise<void> } {
+export interface AppSettings {
+  fields(): SettingField[]
+  save(values: Record<string, unknown>): Promise<SettingProblem[]>
+}
+
+export function createApp(deps: AppDeps): { handle: Handler; close(): Promise<void>; settings: AppSettings } {
   const heartbeatMs = deps.heartbeatMs ?? 15000
   const discovery = createDiscovery(deps.clock)
 
@@ -100,9 +119,26 @@ export function createApp(deps: AppDeps): { server: http.Server; close(): Promis
   const keys = new Map<string, KeyState>()
   const allStreams = new Set<StreamConn>()
 
+  // A runPair still in flight after close() must not write its older state over a new instance's.
+  let closed = false
+
   function saveState(next: ViewerState): void {
+    if (closed) return
     state = next
     writeState(deps.stateFile, state)
+  }
+
+  const folderChecks: FolderChecks = {
+    isFolder: (p) => existsSync(p) && statSync(p).isDirectory(),
+    isAgentics: isAgenticsFolder,
+  }
+  const settings: AppSettings = {
+    fields: () => settingFields(state, (deps.installedAgentics ?? (() => null))()),
+    save: async (values) => {
+      const result = applySettings(state, values, folderChecks)
+      if (result.problems.length === 0) saveState(result.state)
+      return result.problems
+    },
   }
 
   function failOrStale(effortState: EffortState, problem: Problem): void {
@@ -305,13 +341,8 @@ export function createApp(deps: AppDeps): { server: http.Server; close(): Promis
     res.end(body)
   }
 
-  let boundPort = deps.port
-  const server = http.createServer((req, res) => {
+  const handle: Handler = (req, res) => {
     const url = new URL(req.url ?? '/', 'http://internal')
-    if (!hostAllowed(req.headers, boundPort)) {
-      res.writeHead(403).end()
-      return
-    }
     if (req.method === 'GET' && url.pathname === '/api/health') {
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ app: 'agentics-viewer', version: PACKAGE_VERSION }))
@@ -340,13 +371,7 @@ export function createApp(deps: AppDeps): { server: http.Server; close(): Promis
       return
     }
     res.writeHead(404).end()
-  })
-
-  server.on('listening', () => {
-    const addr = server.address()
-    if (addr !== null && typeof addr === 'object') boundPort = addr.port
-  })
-  server.listen(deps.port, '127.0.0.1')
+  }
 
   let heartbeatTimer: TimerHandle | null = null
   function scheduleHeartbeat(): void {
@@ -358,8 +383,10 @@ export function createApp(deps: AppDeps): { server: http.Server; close(): Promis
   scheduleHeartbeat()
 
   return {
-    server,
+    handle,
+    settings,
     close(): Promise<void> {
+      closed = true
       if (heartbeatTimer !== null) deps.clock.clearTimeout(heartbeatTimer)
       for (const conn of [...allStreams]) conn.res.end()
       for (const keyState of keys.values()) {
@@ -367,7 +394,7 @@ export function createApp(deps: AppDeps): { server: http.Server; close(): Promis
         for (const es of keyState.efforts.values()) es.scheduler.dispose()
       }
       keys.clear()
-      return new Promise((resolve) => server.close(() => resolve()))
+      return Promise.resolve()
     },
   }
 }

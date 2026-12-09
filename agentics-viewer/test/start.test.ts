@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { needsBuild, startDecision } from '../server/start.ts'
 import { realClock } from '../server/clock.ts'
-import { createApp } from '../server/app.ts'
+import { createApp, guarded } from '../server/app.ts'
+import { serve } from './serve.ts'
 import { DEFAULT_STATE, statePath } from '../server/state.ts'
 import type { AppDeps } from '../server/app.ts'
 import type { AgenticsLocation } from '../server/agentics.ts'
@@ -67,7 +68,6 @@ describe('main.ts', () => {
     const stateDir = tempDir()
     tempDirs.push(stateDir)
     const deps: AppDeps = {
-      port: 0,
       stateFile: join(stateDir, 'state.json'),
       distDir,
       clock: realClock,
@@ -77,10 +77,10 @@ describe('main.ts', () => {
       log: () => {},
     }
     const app = createApp(deps)
-    await new Promise<void>((resolve) => app.server.on('listening', resolve))
-    cleanups.push(() => app.close())
-    const address = app.server.address()
-    const port = typeof address === 'object' && address !== null ? address.port : 0
+    const served = await serve(guarded(app.handle))
+    cleanups.push(() => served.close())
+    cleanups.push(() => app.close()) // pushed last so it runs first: open streams end before the server closes
+    const port = served.port
 
     const home = tempDir()
     tempDirs.push(home)

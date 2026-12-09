@@ -1,0 +1,25 @@
+{
+  "name": "viewer-shell",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.cjs",
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "test": "tsc --noEmit && vitest run",
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "shortcut": "electron scripts/shortcut.cjs",
+    "icon": "electron scripts/make-ico.cjs"
+  },
+  "dependencies": {
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "electron": "45.6.1",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

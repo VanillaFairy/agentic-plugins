@@ -1,0 +1,6 @@
+{
+  "viewers": [
+    { "id": "tree", "title": "Agent tree viewer", "dir": "../agent-tree-viewer" },
+    { "id": "agentics", "title": "Agentics viewer", "dir": "../agentics-viewer" }
+  ]
+}
