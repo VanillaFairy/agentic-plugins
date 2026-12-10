@@ -161,7 +161,8 @@ function agentCard(f: Frame, p: Placed, n: AgentNode, x: number, y: number): voi
   ctx.fillStyle = palette.card
   ctx.fill()
   ctx.lineWidth = f.selected === p.id ? 2 : dispatched ? 1.4 : 1
-  ctx.strokeStyle = f.selected === p.id ? palette.select : f.hovered === p.id ? palette.muted : dispatched ? palette.headless : palette.cardEdge
+  const edge = dispatched && n.status === 'running' ? palette.headless : palette.cardEdge
+  ctx.strokeStyle = f.selected === p.id ? palette.select : f.hovered === p.id ? palette.muted : edge
   if (dispatched && f.selected !== p.id) ctx.setLineDash(DISPATCHED_EDGE)
   ctx.stroke()
   ctx.setLineDash([])
